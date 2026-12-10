@@ -13,7 +13,7 @@
 <!-- Commands actually run and their results. -->
 - [ ] `dotnet build`
 - [ ] `dotnet format --verify-no-changes`
-- [ ] `dotnet test`
+- [ ] `dotnet test --solution CloudTask.slnx`
 
 ## Screenshots
 

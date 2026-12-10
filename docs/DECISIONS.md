@@ -39,3 +39,9 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Decision:** Container image in GitHub Container Registry, run on Azure Container Apps, data in Azure Database for PostgreSQL Flexible Server (Burstable tier), secrets in Key Vault, infrastructure in Bicep.
 - **Alternatives:** Azure App Service (simpler, always-on cost); AKS (far too heavy for this scope).
 - **Consequences:** Scale-to-zero keeps compute cost low; PostgreSQL is the main cost. Exact pricing reviewed and approved before anything is created.
+
+## ADR-008 xUnit v3 on Microsoft.Testing.Platform, built-in assertions
+- **Context:** .NET 10 introduces the new `dotnet test` experience on Microsoft.Testing.Platform (MTP); xUnit v3 runs natively on it. FluentAssertions moved to a commercial license in v8.
+- **Decision:** xUnit v3 with MTP enabled in `global.json`; xUnit's built-in `Assert`. Test-only analyzer settings in `tests/.editorconfig` (underscores allowed in test names).
+- **Alternatives:** VSTest runner (legacy path, not supported by xUnit v3's MTP integration on the .NET 10 SDK); Shouldly (MIT) if richer assertions become necessary.
+- **Consequences:** Tests run as executables; `dotnet test --solution CloudTask.slnx` is the command locally and in CI.

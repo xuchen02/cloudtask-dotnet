@@ -46,10 +46,10 @@ jobs:
 
       - name: Test
         run: >-
-          dotnet test CloudTask.slnx
+          dotnet test --solution CloudTask.slnx
           --configuration Release
           --no-build
-          --logger trx
+          --report-xunit-trx
           --results-directory TestResults
 
       - name: Upload test results

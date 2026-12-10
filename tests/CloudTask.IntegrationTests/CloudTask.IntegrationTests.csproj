@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests through the real HTTP pipeline (and, from M2, a real PostgreSQL). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CloudTask.Api\CloudTask.Api.csproj" />
+  </ItemGroup>
+
+</Project>

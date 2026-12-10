@@ -44,7 +44,7 @@ clean architecture, secure multi-tenancy, automated testing and cloud deployment
 ```bash
 dotnet restore
 dotnet build
-dotnet test
+dotnet test --solution CloudTask.slnx
 ```
 
 Run instructions, Docker usage and API documentation will be added as the corresponding

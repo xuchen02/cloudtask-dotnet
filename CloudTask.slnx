@@ -5,4 +5,8 @@
     <Project Path="src/CloudTask.Domain/CloudTask.Domain.csproj" />
     <Project Path="src/CloudTask.Infrastructure/CloudTask.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CloudTask.IntegrationTests/CloudTask.IntegrationTests.csproj" />
+    <Project Path="tests/CloudTask.UnitTests/CloudTask.UnitTests.csproj" />
+  </Folder>
 </Solution>

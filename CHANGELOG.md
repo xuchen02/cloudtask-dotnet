@@ -11,3 +11,4 @@ uses [Semantic Versioning](https://semver.org/).
 - Requirements, architecture, database, API and decision documentation.
 - Clean Architecture solution skeleton (Domain, Application, Infrastructure, Api).
 - GitHub Actions CI: restore, format check, Release build and tests on every pull request and push to `main`.
+- Unit and integration test projects (xUnit v3 on Microsoft.Testing.Platform) with architecture dependency-rule tests and API startup tests.
