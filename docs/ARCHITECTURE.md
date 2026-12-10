@@ -1,0 +1,133 @@
+# CloudTask — Architecture (Draft)
+
+## Style: Clean Architecture, four projects
+
+```mermaid
+flowchart LR
+    Client[HTTP client / Scalar UI] --> Api
+    subgraph CloudTask
+        Api[CloudTask.Api<br/>endpoints, auth, middleware] --> Application
+        Api --> Infrastructure
+        Infrastructure[CloudTask.Infrastructure<br/>EF Core, PostgreSQL, JWT, hashing] --> Application
+        Application[CloudTask.Application<br/>use cases, DTOs, validation, interfaces] --> Domain
+        Infrastructure --> Domain
+        Domain[CloudTask.Domain<br/>entities, rules, enums]
+    end
+    Infrastructure --> DB[(PostgreSQL)]
+```
+
+Dependencies point inward. `Domain` references nothing; `Application` references only
+`Domain`; `Infrastructure` implements interfaces defined in `Application`; `Api` is the
+composition root that wires everything with dependency injection.
+
+| Project | Responsibility | Examples |
+|---------|----------------|----------|
+| `CloudTask.Domain` | Business entities and invariants, no framework code | `TaskItem.ChangeStatus()`, `Membership`, `Role`, `TaskStatus` |
+| `CloudTask.Application` | Use cases orchestrating the domain; DTOs; validators; ports | `TaskService`, `CreateTaskRequest`, `ITenantContext`, `IAppDbContext`, `IClock` |
+| `CloudTask.Infrastructure` | Persistence and external concerns | `AppDbContext`, EF configurations, migrations, `JwtTokenService`, `PasswordHasher` |
+| `CloudTask.Api` | HTTP: minimal API endpoint groups, authentication, authorization policies, Problem Details, health checks, OpenAPI | `TaskEndpoints`, `TenantResolutionFilter` |
+
+Tests:
+
+| Project | Covers |
+|---------|--------|
+| `CloudTask.UnitTests` | Domain rules and application services (fast, no DB) |
+| `CloudTask.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory` + real PostgreSQL via Testcontainers |
+
+### Planned repository layout
+
+```
+cloudtask-dotnet/
+├── src/
+│   ├── CloudTask.Domain/
+│   ├── CloudTask.Application/
+│   ├── CloudTask.Infrastructure/
+│   └── CloudTask.Api/
+├── tests/
+│   ├── CloudTask.UnitTests/
+│   └── CloudTask.IntegrationTests/
+├── infrastructure/          # Bicep templates for Azure
+├── docs/
+├── .github/workflows/
+├── CloudTask.slnx
+├── Directory.Build.props    # shared settings: net10.0, nullable, warnings-as-errors
+├── Directory.Packages.props # central package version management
+├── .editorconfig
+├── Dockerfile
+└── docker-compose.yml
+```
+
+## Request flow (example: update task status)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Api
+    participant T as Tenant filter
+    participant S as TaskService
+    participant D as AppDbContext
+    C->>A: PATCH /api/v1/organizations/{orgId}/tasks/{taskId} (JWT)
+    A->>A: Authenticate JWT → userId
+    A->>T: Load membership(userId, orgId)
+    T-->>A: none → 404 / role → set ITenantContext
+    A->>A: Authorization policy (role ≥ Member)
+    A->>S: UpdateTask(taskId, request)
+    S->>D: Find task (global filter: OrganizationId = tenant)
+    S->>S: task.ChangeStatus() + ActivityEntry
+    S->>D: SaveChanges (xmin concurrency check)
+    D-->>S: ok / DbUpdateConcurrencyException → 409
+    S-->>A: TaskDto
+    A-->>C: 200 OK
+```
+
+## Multi-tenancy design
+
+**Model:** shared database, shared schema, `OrganizationId` column on every tenant-owned table.
+
+**Tenant resolution:** the organization is explicit in the route
+(`/organizations/{orgId}/...`). A user can belong to several organizations, so putting
+the tenant in the JWT would force a new token per org switch. An endpoint filter loads the
+caller's `Membership` for `orgId`; if none exists → **404**. Otherwise it populates a scoped
+`ITenantContext { OrganizationId, UserId, Role }`.
+
+**Defense in depth:**
+1. Authorization — membership + role policy checked before any handler runs.
+2. Data access — EF Core global query filter `e => e.OrganizationId == tenant.OrganizationId` on every `ITenantOwned` entity, so a forgotten `Where` cannot leak data.
+3. Writes — `SaveChanges` stamps `OrganizationId` from `ITenantContext` on new entities and rejects modified entities whose `OrganizationId` differs.
+4. Cross-entity checks — assignee must be a member of the same org; project must belong to the same org.
+5. Tests — a dedicated integration test suite seeds two organizations and attempts every endpoint cross-tenant.
+
+## Authentication and authorization
+
+- Passwords: ASP.NET Core Identity `PasswordHasher<User>` (PBKDF2, salted, versioned). We do not take the full Identity UI/stores — only the hasher — to keep the model small and understandable.
+- Access token: JWT, 15 min, signed HS256 with a key from configuration (user-secrets locally, Key Vault / env var in Azure). Claims: `sub`, `email`, `jti`.
+- Refresh token: random 256-bit value, **stored hashed**, 7-day lifetime, rotated on every use; reuse of a revoked token revokes the whole family.
+- Authorization: per-organization role from `Membership`, expressed as named policies (`RequireViewer`, `RequireMember`, `RequireAdmin`, `RequireOwner`).
+- Rate limiting on `/auth/*` with the built-in ASP.NET Core rate limiter.
+
+## Cross-cutting concerns
+
+| Concern | Approach |
+|---------|----------|
+| Validation | FluentValidation (Apache-2.0) validators in Application, run by an endpoint filter → 400 Problem Details |
+| Errors | `IExceptionHandler` + `AddProblemDetails()`; domain exceptions mapped to 400/404/409; no stack traces in responses |
+| Logging | Built-in `ILogger` with JSON console formatter, scopes for `TraceId`, `UserId`, `OrganizationId`. No passwords/tokens in logs |
+| Health | `/health/live` (process up) and `/health/ready` (PostgreSQL reachable) |
+| API docs | Built-in `Microsoft.AspNetCore.OpenApi` document + Scalar UI in Development |
+| Time | `TimeProvider` injected, so tests control time |
+| Config | Options pattern with validation on start (`ValidateOnStart`) |
+
+## Deployment view (target, Phase 6)
+
+```mermaid
+flowchart LR
+    Dev[GitHub repo] -->|push / PR| GA[GitHub Actions<br/>build · format · test]
+    GA -->|on tag| GHCR[GitHub Container Registry<br/>image]
+    GHCR --> ACA[Azure Container Apps<br/>CloudTask.Api]
+    ACA --> PG[(Azure Database for<br/>PostgreSQL Flexible Server)]
+    ACA --> KV[Azure Key Vault<br/>JWT key, connection string]
+```
+
+Infrastructure is defined in Bicep under `infrastructure/`. Nothing in Azure is created
+without explicit approval; cost estimates will be presented first and resources torn down
+after the demo if desired.

@@ -1,0 +1,41 @@
+# CloudTask — Architecture Decision Records
+
+Status: **Proposed** until approved, then **Accepted**.
+
+## ADR-001 Clean Architecture with four projects
+- **Context:** Portfolio project that must show separation of concerns without enterprise overhead.
+- **Decision:** Domain / Application / Infrastructure / Api projects. No CQRS split, no MediatR.
+- **Alternatives:** Vertical slice architecture (less layering, good for larger teams); single project with folders (simplest, but boundaries not enforced by the compiler).
+- **Consequences:** Project references enforce the dependency rule. Slightly more ceremony for small features.
+
+## ADR-002 Plain application services instead of MediatR; manual mapping instead of AutoMapper
+- **Context:** Both libraries moved to commercial licensing in 2025, and they add indirection that hides control flow.
+- **Decision:** `TaskService`, `ProjectService`... injected directly into endpoints; DTO mapping with small explicit methods.
+- **Consequences:** Easier to read and debug; cross-cutting behavior lives in endpoint filters instead of pipeline behaviors.
+
+## ADR-003 Shared-schema multi-tenancy with route-based tenant resolution
+- **Context:** Many small organizations, one deployment, limited budget.
+- **Decision:** One database, `organization_id` column, EF Core global query filters, tenant taken from the `/organizations/{orgId}` route and verified against memberships.
+- **Alternatives:** Database-per-tenant (strongest isolation, expensive and complex to migrate); schema-per-tenant (middle ground, migration complexity); PostgreSQL Row-Level Security (excellent additional layer — candidate future improvement).
+- **Consequences:** Cheap and simple; isolation depends on application code, therefore tested exhaustively.
+
+## ADR-004 Own JWT issuance with Identity's password hasher
+- **Context:** Need secure authentication that is understandable and runs locally without external services.
+- **Decision:** `PasswordHasher<T>` for hashing, own JWT access tokens + rotating hashed refresh tokens.
+- **Alternatives:** Full ASP.NET Core Identity (more features, more hidden behavior); Microsoft Entra External ID (production-grade, but external dependency and harder to demo locally).
+- **Consequences:** We own token security, so it is documented and tested carefully. Entra ID is a documented future improvement.
+
+## ADR-005 Minimal APIs with endpoint groups
+- **Decision:** Minimal APIs organized with `MapGroup` per feature, typed results, endpoint filters.
+- **Alternatives:** MVC controllers (familiar, more attribute-driven).
+- **Consequences:** Less boilerplate, explicit routing; both are widely used in industry.
+
+## ADR-006 Real PostgreSQL in integration tests (Testcontainers)
+- **Decision:** Integration tests start PostgreSQL in Docker with Testcontainers.
+- **Alternatives:** EF Core InMemory provider (does not enforce constraints, filters or SQL behavior — gives false confidence); SQLite (different SQL dialect).
+- **Consequences:** Docker required for integration tests locally and in CI (available on GitHub-hosted Ubuntu runners).
+
+## ADR-007 Azure Container Apps + PostgreSQL Flexible Server for deployment
+- **Decision:** Container image in GitHub Container Registry, run on Azure Container Apps, data in Azure Database for PostgreSQL Flexible Server (Burstable tier), secrets in Key Vault, infrastructure in Bicep.
+- **Alternatives:** Azure App Service (simpler, always-on cost); AKS (far too heavy for this scope).
+- **Consequences:** Scale-to-zero keeps compute cost low; PostgreSQL is the main cost. Exact pricing reviewed and approved before anything is created.
