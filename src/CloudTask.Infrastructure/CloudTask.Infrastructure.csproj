@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Implements Application ports: EF Core/PostgreSQL, JWT, password hashing. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CloudTask.Application\CloudTask.Application.csproj" />
+    <ProjectReference Include="..\CloudTask.Domain\CloudTask.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

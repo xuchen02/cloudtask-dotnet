@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Use cases, DTOs, validation and ports (interfaces). Depends only on Domain. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CloudTask.Domain\CloudTask.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

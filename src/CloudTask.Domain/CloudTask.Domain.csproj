@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Innermost layer: business entities and rules. No project or framework references. -->
+
+</Project>
