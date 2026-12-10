@@ -13,3 +13,4 @@ uses [Semantic Versioning](https://semver.org/).
 - GitHub Actions CI: restore, format check, Release build and tests on every pull request and push to `main`.
 - Unit and integration test projects (xUnit v3 on Microsoft.Testing.Platform) with architecture dependency-rule tests and API startup tests.
 - Health check endpoints `/health/live` and `/health/ready`, JSON console logging outside Development, and RFC 9457 Problem Details for unhandled errors and empty error responses.
+- `docker-compose.yml` with a local PostgreSQL 18 (localhost-only port 5433, named volume, health check) and `.env.example`; CI validates the compose file.

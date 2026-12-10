@@ -30,6 +30,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+        env:
+          POSTGRES_PASSWORD: ci-placeholder-not-a-secret
+
       - name: Setup .NET (version from global.json)
         uses: actions/setup-dotnet@v5
         with:
