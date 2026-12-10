@@ -47,8 +47,21 @@ dotnet build
 dotnet test --solution CloudTask.slnx
 ```
 
-Run instructions, Docker usage and API documentation will be added as the corresponding
-milestones are completed.
+## Running the API
+
+```bash
+dotnet run --project src/CloudTask.Api
+```
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /health/live` | Liveness: the process is up (no dependency checks) |
+| `GET /health/ready` | Readiness: all dependencies tagged `ready` are reachable |
+
+Errors are returned as [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with a `traceId` for log correlation.
+Logs are human-readable in Development and structured JSON in other environments.
+
+Docker usage and API documentation will be added as the corresponding milestones are completed.
 
 ## License
 

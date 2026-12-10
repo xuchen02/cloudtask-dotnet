@@ -12,3 +12,4 @@ uses [Semantic Versioning](https://semver.org/).
 - Clean Architecture solution skeleton (Domain, Application, Infrastructure, Api).
 - GitHub Actions CI: restore, format check, Release build and tests on every pull request and push to `main`.
 - Unit and integration test projects (xUnit v3 on Microsoft.Testing.Platform) with architecture dependency-rule tests and API startup tests.
+- Health check endpoints `/health/live` and `/health/ready`, JSON console logging outside Development, and RFC 9457 Problem Details for unhandled errors and empty error responses.
