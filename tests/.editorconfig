@@ -1,0 +1,4 @@
+# Test-specific analyzer settings (inherits the root .editorconfig).
+[*.cs]
+# Test names follow Method_Scenario_ExpectedResult, which uses underscores.
+dotnet_diagnostic.CA1707.severity = none

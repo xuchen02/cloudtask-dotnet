@@ -16,7 +16,7 @@ which mirrors a professional team process.
 ```bash
 dotnet build
 dotnet format --verify-no-changes
-dotnet test
+dotnet test --solution CloudTask.slnx
 ```
 
 ## Code standards

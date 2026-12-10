@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Fast tests without I/O: domain rules, application services, architecture rules. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CloudTask.Domain\CloudTask.Domain.csproj" />
+    <ProjectReference Include="..\..\src\CloudTask.Application\CloudTask.Application.csproj" />
+    <ProjectReference Include="..\..\src\CloudTask.Infrastructure\CloudTask.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\CloudTask.Api\CloudTask.Api.csproj" />
+  </ItemGroup>
+
+</Project>
