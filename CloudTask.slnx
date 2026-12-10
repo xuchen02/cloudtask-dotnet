@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CloudTask.Api/CloudTask.Api.csproj" />
+    <Project Path="src/CloudTask.Application/CloudTask.Application.csproj" />
+    <Project Path="src/CloudTask.Domain/CloudTask.Domain.csproj" />
+    <Project Path="src/CloudTask.Infrastructure/CloudTask.Infrastructure.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- HTTP entry point and composition root (dependency injection wiring). -->
+  <ItemGroup>
+    <ProjectReference Include="..\CloudTask.Application\CloudTask.Application.csproj" />
+    <ProjectReference Include="..\CloudTask.Infrastructure\CloudTask.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
