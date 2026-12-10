@@ -34,7 +34,7 @@ A user can belong to several organizations, with one role per organization:
 | FR-4 | Owner/Admin can add an existing user to the organization by email, change roles, remove members. |
 | FR-5 | Members can create, rename, archive projects within their organization. |
 | FR-6 | Members can create tasks in a project with title, description, priority, due date. |
-| FR-7 | Tasks move through statuses `Todo → InProgress → InReview → Done` (and back); `Cancelled` is terminal. |
+| FR-7 | Task lifecycle: `Todo ⇄ InProgress ⇄ InReview → Done`, `Done → InProgress` (reopen); `Todo/InProgress/InReview → Cancelled`. `Cancelled` is terminal and cancelled tasks cannot be modified. |
 | FR-8 | A task can be assigned to a member of the same organization only. |
 | FR-9 | Task lists support pagination, filtering (status, priority, assignee, due date range, text search) and sorting. |
 | FR-10 | Every change to a task or project is recorded in an activity log (who, what, when, old → new value). |
