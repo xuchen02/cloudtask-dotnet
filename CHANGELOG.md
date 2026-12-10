@@ -9,3 +9,5 @@ uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Repository setup: license, contributing guide, security policy, issue and pull request templates.
 - Requirements, architecture, database, API and decision documentation.
+- Clean Architecture solution skeleton (Domain, Application, Infrastructure, Api).
+- GitHub Actions CI: restore, format check, Release build and tests on every pull request and push to `main`.

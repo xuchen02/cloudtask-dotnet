@@ -1,5 +1,7 @@
 # CloudTask
 
+[![CI](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml)
+
 Multi-tenant SaaS task management API built with .NET 10, ASP.NET Core, EF Core and PostgreSQL.
 
 > **Status:** early development (milestone M1 — project setup). Not production ready.
