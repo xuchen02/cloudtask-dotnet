@@ -37,7 +37,20 @@ clean architecture, secure multi-tenancy, automated testing and cloud deployment
 ## Prerequisites
 
 - [.NET SDK 10.0](https://dotnet.microsoft.com/download) (pinned in `global.json`)
-- Docker Desktop (for PostgreSQL and integration tests — from milestone M2)
+- Docker Desktop (local PostgreSQL; integration tests from milestone M2)
+
+## Local database (PostgreSQL in Docker)
+
+```bash
+cp .env.example .env        # then set a strong POSTGRES_PASSWORD in .env
+docker compose up -d --wait # starts PostgreSQL 18 and waits until it is healthy
+docker compose ps           # status
+docker compose down         # stop (data is kept in the postgres-data volume)
+docker compose down -v      # stop AND delete all local data
+```
+
+- Listens on `127.0.0.1:5433` (only reachable from this machine; 5433 avoids clashing with a locally installed PostgreSQL on 5432). Change it with `POSTGRES_PORT`.
+- `.env` holds local credentials and is git-ignored; only `.env.example` is committed.
 
 ## Getting started
 
@@ -61,7 +74,7 @@ dotnet run --project src/CloudTask.Api
 Errors are returned as [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with a `traceId` for log correlation.
 Logs are human-readable in Development and structured JSON in other environments.
 
-Docker usage and API documentation will be added as the corresponding milestones are completed.
+Containerizing the API itself and API documentation will be added as the corresponding milestones are completed.
 
 ## License
 
