@@ -7,6 +7,14 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Stay on the .NET 10 LTS line (ADR-001). Moving to a new major is a planned upgrade.
+      - dependency-name: "Microsoft.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Npgsql.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "EFCore.NamingConventions"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

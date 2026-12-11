@@ -22,6 +22,7 @@ Status: **Proposed** until approved, then **Accepted**.
 ## ADR-004 Own JWT issuance with Identity's password hasher
 - **Context:** Need secure authentication that is understandable and runs locally without external services.
 - **Decision:** `PasswordHasher<T>` for hashing, own JWT access tokens + rotating hashed refresh tokens.
+- **Hashing details:** Identity v3 format, PBKDF2-HMAC-SHA512, random 128-bit salt, **210,000 iterations** (OWASP Password Storage Cheat Sheet; the library default is 100,000). Parameters live inside each hash, so they can be raised later and old hashes are upgraded at the next successful login (`SuccessRehashNeeded`). Passwords: 12–128 characters, no composition rules (NIST SP 800-63B); the upper bound stops oversized inputs from being hashed.
 - **Alternatives:** Full ASP.NET Core Identity (more features, more hidden behavior); Microsoft Entra External ID (production-grade, but external dependency and harder to demo locally).
 - **Consequences:** We own token security, so it is documented and tested carefully. Entra ID is a documented future improvement.
 
@@ -74,3 +75,13 @@ Status: **Proposed** until approved, then **Accepted**.
   - Unresolved tenant ⇒ no tenant rows are visible and tenant writes throw (fail closed).
 - **Alternatives:** PostgreSQL Row-Level Security (strongest, but needs a per-connection session variable, complicates pooling and migrations; can be added later as another layer); a separate database or schema per tenant (operationally heavy for a portfolio SaaS); stamping `OrganizationId` automatically (hides bugs where the wrong organization was passed).
 - **Consequences:** Handlers stay simple and cannot leak by omission. Cross-tenant reads require an explicit, reviewable `IgnoreQueryFilters([AppDbContext.TenantFilter])`. Raw SQL bypasses the filter, so it must always include the organization (composite foreign keys still protect integrity).
+
+## ADR-012 Use cases query through IAppDbContext; business errors map to Problem Details
+- **Context:** Endpoints need a consistent way to run use cases, validate input and turn business failures into the right HTTP status.
+- **Decision:**
+  - Application depends on the provider-agnostic `Microsoft.EntityFrameworkCore` package and an `IAppDbContext` port (implemented by `AppDbContext`). No repository layer on top of EF Core, which already is a unit of work and repository. Npgsql and ASP.NET Core stay forbidden in Application (architecture tests).
+  - One handler class per use case (`RegisterUserHandler`), request DTOs as records, FluentValidation validators next to them, run by a generic `ValidationFilter<T>` endpoint filter → 400 `ValidationProblemDetails` with camelCase field names.
+  - Expected failures are exceptions with a meaning: `DomainException` → 400, `ConflictException` → 409, mapped by one `IExceptionHandler`; everything else → generic 500. `AppDbContext` translates PostgreSQL unique violations (23505) into `ConflictException`, so a race between two requests still answers 409.
+  - Time comes from `TimeProvider`.
+- **Alternatives:** Repositories per aggregate (more code, hides useful EF features); MediatR (an extra dependency, commercial license since v13, for little gain here); a `Result<T>` type instead of exceptions (more explicit, but more ceremony in every handler).
+- **Consequences:** Handlers stay short and testable. Validation runs before any database work.

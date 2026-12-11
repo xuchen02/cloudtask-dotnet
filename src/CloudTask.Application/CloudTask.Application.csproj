@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Use cases, DTOs, validation and ports (interfaces). Depends only on Domain. -->
+  <!-- Use cases, DTOs, validation and ports (interfaces). Depends on Domain; no web or database provider. -->
+  <ItemGroup>
+    <!-- Provider-agnostic EF Core API (DbSet, LINQ), so use cases can query through IAppDbContext. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CloudTask.Domain\CloudTask.Domain.csproj" />
   </ItemGroup>

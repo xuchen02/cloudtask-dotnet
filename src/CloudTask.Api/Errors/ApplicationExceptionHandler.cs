@@ -1,0 +1,38 @@
+using CloudTask.Application.Common;
+using CloudTask.Domain.Common;
+
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CloudTask.Api.Errors;
+
+/// <summary>
+/// Turns expected business errors into Problem Details with the right status code.
+/// Their messages are written for clients, so they are returned; anything else falls through
+/// to the default handler, which answers a generic 500 without internal details.
+/// </summary>
+internal sealed class ApplicationExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var (status, title) = exception switch
+        {
+            DomainException => (StatusCodes.Status400BadRequest, "The request breaks a business rule."),
+            ConflictException => (StatusCodes.Status409Conflict, "The request conflicts with the current state."),
+            _ => (0, string.Empty),
+        };
+
+        if (status == 0)
+        {
+            return false;
+        }
+
+        httpContext.Response.StatusCode = status;
+        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = exception.Message },
+        });
+    }
+}

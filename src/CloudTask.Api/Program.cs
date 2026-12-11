@@ -1,4 +1,9 @@
+using System.Text.Json.Serialization;
+
+using CloudTask.Api.Endpoints;
+using CloudTask.Api.Errors;
 using CloudTask.Api.Health;
+using CloudTask.Application;
 using CloudTask.Infrastructure;
 using CloudTask.Infrastructure.Persistence;
 
@@ -11,10 +16,17 @@ var connectionString = builder.Configuration.GetConnectionString("CloudTask")
     ?? throw new InvalidOperationException(
         "Connection string 'CloudTask' is not configured. See README > Local database.");
 
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 
+// JSON contract: camelCase (default) and enums as strings (docs/API.md).
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
 // Errors are returned as RFC 9457 Problem Details (application/problem+json).
+// Business errors map to 400/409; everything else becomes a generic 500.
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApplicationExceptionHandler>();
 
 // Readiness depends on PostgreSQL being reachable; liveness does not (see HealthCheckEndpoints).
 builder.Services.AddHealthChecks()
@@ -22,12 +34,13 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-// Unhandled exceptions: logged, then answered with a generic 500 Problem Details (no stack trace).
+// Unhandled exceptions: logged, then answered with Problem Details (no stack trace).
 app.UseExceptionHandler();
 
 // Empty error responses (404, 405...) also get a Problem Details body.
 app.UseStatusCodePages();
 
 app.MapCloudTaskHealthChecks();
+app.MapAuthEndpoints();
 
 app.Run();
