@@ -31,7 +31,7 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
         Assert.Empty(seed.Task.PendingActivity);
         Assert.Empty(seed.Project.PendingActivity);
 
-        await using var db = database.CreateDbContext();
+        await using var db = database.CreateDbContext(seed.Organization.Id);
         var task = await db.Tasks.SingleAsync(t => t.Id == seed.Task.Id, Ct);
         Assert.Equal(seed.Organization.Id, task.OrganizationId);
         Assert.Equal("Write API docs", task.Title);
@@ -56,8 +56,8 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
     {
         var seed = await SeedAsync();
 
-        await using var first = database.CreateDbContext();
-        await using var second = database.CreateDbContext();
+        await using var first = database.CreateDbContext(seed.Organization.Id);
+        await using var second = database.CreateDbContext(seed.Organization.Id);
         var firstCopy = await first.Tasks.SingleAsync(t => t.Id == seed.Task.Id, Ct);
         var secondCopy = await second.Tasks.SingleAsync(t => t.Id == seed.Task.Id, Ct);
 
@@ -73,7 +73,7 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
     {
         var seed = await SeedAsync();
         var (otherOrganization, otherOwner) = Organization.Create("Globex", "globex", seed.Owner.Id, Now);
-        await using var db = database.CreateDbContext();
+        await using var db = database.CreateDbContext(otherOrganization.Id);
         db.AddRange(otherOrganization, otherOwner);
         await db.SaveChangesAsync(Ct);
 
@@ -104,7 +104,7 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
     public async Task Database_RejectsRemovingAMemberWhoStillHasAssignedTasks()
     {
         var seed = await SeedAsync();
-        await using var db = database.CreateDbContext();
+        await using var db = database.CreateDbContext(seed.Organization.Id);
 
         var exception = await Assert.ThrowsAsync<PostgresException>(() => db.Memberships
             .Where(m => m.OrganizationId == seed.Organization.Id && m.UserId == seed.Member.Id)
@@ -134,7 +134,7 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
         var task = TaskItem.Create(project, "Write API docs", null, TaskPriority.High, new DateOnly(2027, 1, 15), owner.Id, Now);
         task.AssignTo(memberMembership, owner.Id, Now);
 
-        await using var db = database.CreateDbContext();
+        await using var db = database.CreateDbContext(organization.Id);
         db.AddRange(owner, member, organization, ownerMembership, memberMembership, project, task);
         await db.SaveChangesAsync(Ct);
 

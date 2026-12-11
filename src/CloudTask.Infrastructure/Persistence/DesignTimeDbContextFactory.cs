@@ -1,3 +1,5 @@
+using CloudTask.Application.Tenancy;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -17,9 +19,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<A
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__CloudTask")
             ?? PlaceholderConnectionString;
 
-        var options = new DbContextOptionsBuilder<AppDbContext>();
-        AppDbContextOptions.Configure(options, connectionString);
-
-        return new AppDbContext(options.Options);
+        // Migrations do not query tenant data; an unresolved tenant context is enough.
+        return new AppDbContext(AppDbContextOptions.Create(connectionString), new TenantContext());
     }
 }
