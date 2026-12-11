@@ -36,7 +36,7 @@ jobs:
           POSTGRES_PASSWORD: ci-placeholder-not-a-secret
 
       - name: Setup .NET (version from global.json)
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
