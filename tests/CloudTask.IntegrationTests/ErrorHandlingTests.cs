@@ -17,9 +17,9 @@ public sealed class ErrorHandlingTests(NoDatabaseApiFactory factory) : IClassFix
     private const string SecretExceptionMessage = "Sensitive internal detail that must not leak";
 
     [Fact]
-    public async Task UnknownRoute_ReturnsNotFoundProblemDetails()
+    public async Task UnknownRoute_Authenticated_ReturnsNotFoundProblemDetails()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.GetAsync(new Uri("/does-not-exist", UriKind.Relative), TestContext.Current.CancellationToken);
         using var problem = await ReadJsonAsync(response);
@@ -27,6 +27,18 @@ public sealed class ErrorHandlingTests(NoDatabaseApiFactory factory) : IClassFix
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task UnknownRoute_Anonymous_ReturnsUnauthorizedProblemDetails()
+    {
+        // Secure by default: without a token every route answers 401, so anonymous callers cannot map the API.
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/does-not-exist", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
@@ -53,7 +65,7 @@ public sealed class ErrorHandlingTests(NoDatabaseApiFactory factory) : IClassFix
     private HttpClient CreateClientWithThrowingEndpoint() =>
         factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddTransient<IStartupFilter, ThrowingEndpointStartupFilter>()))
-        .CreateClient();
+        .CreateAuthenticatedClient();
 
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));

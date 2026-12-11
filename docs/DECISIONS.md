@@ -24,6 +24,7 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Decision:** `PasswordHasher<T>` for hashing, own JWT access tokens + rotating hashed refresh tokens.
 - **Hashing details:** Identity v3 format, PBKDF2-HMAC-SHA512, random 128-bit salt, **210,000 iterations** (OWASP Password Storage Cheat Sheet; the library default is 100,000). Parameters live inside each hash, so they can be raised later and old hashes are upgraded at the next successful login (`SuccessRehashNeeded`). Passwords: 12–128 characters, no composition rules (NIST SP 800-63B); the upper bound stops oversized inputs from being hashed.
 - **Alternatives:** Full ASP.NET Core Identity (more features, more hidden behavior); Microsoft Entra External ID (production-grade, but external dependency and harder to demo locally).
+- **Token details:** see ARCHITECTURE.md > Authentication. HS256 is enough because the API both issues and validates tokens; RS256 or Entra ID would be needed once other services validate them.
 - **Consequences:** We own token security, so it is documented and tested carefully. Entra ID is a documented future improvement.
 
 ## ADR-005 Minimal APIs with endpoint groups

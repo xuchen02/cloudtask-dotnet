@@ -95,15 +95,33 @@ Tests that share the container run sequentially (xUnit collection `Database`).
 
 ## Running the API
 
+The API needs a JWT signing key (a secret, never in `appsettings.json`). Generate a random
+256-bit key once and store it in user-secrets:
+
+```powershell
+$bytes = New-Object byte[] 32   # works in Windows PowerShell 5.1 and PowerShell 7
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --project src/CloudTask.Api
+```
+
+Without it, the API refuses to start and says so. In containers and Azure, use the
+`Jwt__SigningKey` environment variable (from Key Vault in production).
+
 ```bash
 dotnet run --project src/CloudTask.Api
 ```
 
-| Endpoint | Purpose |
-|----------|---------|
-| `GET /health/live` | Liveness: the process is up (no dependency checks) |
-| `GET /health/ready` | Readiness: all dependencies tagged `ready` are reachable |
+| Endpoint | Auth | Purpose |
+|----------|------|---------|
+| `GET /health/live` | none | Liveness: the process is up (no dependency checks) |
+| `GET /health/ready` | none | Readiness: all dependencies tagged `ready` are reachable |
+| `POST /api/v1/auth/register` | none | Create an account |
+| `POST /api/v1/auth/login` | none | Email + password → access token (15 min) + refresh token (7 days) |
+| `POST /api/v1/auth/refresh` | none | Exchange a refresh token for a new pair (rotation) |
+| `POST /api/v1/auth/logout` | Bearer | End the session of a refresh token |
+| `GET /api/v1/users/me` | Bearer | Current user |
 
+Every other route requires a valid access token (secure by default). See [docs/API.md](docs/API.md).
 Errors are returned as [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with a `traceId` for log correlation.
 Logs are human-readable in Development and structured JSON in other environments.
 
