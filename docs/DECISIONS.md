@@ -45,3 +45,10 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Decision:** xUnit v3 with MTP enabled in `global.json`; xUnit's built-in `Assert`. Test-only analyzer settings in `tests/.editorconfig` (underscores allowed in test names).
 - **Alternatives:** VSTest runner (legacy path, not supported by xUnit v3's MTP integration on the .NET 10 SDK); Shouldly (MIT) if richer assertions become necessary.
 - **Consequences:** Tests run as executables; `dotnet test --solution CloudTask.slnx` is the command locally and in CI.
+
+## ADR-009 Rich domain model with self-recorded activity
+- **Context:** Business rules (status lifecycle, role hierarchy, same-tenant assignment) must hold no matter which endpoint changes the data, and every change must appear in the activity log (FR-10).
+- **Decision:** Entities expose behavior methods (`ChangeStatus`, `AssignTo`, `Archive`...) with private setters and guard clauses; violations throw `DomainException`. `Project` and `TaskItem` inherit `TrackedTenantEntity`, which collects `ActivityEntry` objects as changes happen; infrastructure will save them in the same transaction (a simplified domain-events pattern). Time is passed in (`DateTimeOffset now`) so rules are deterministic in tests.
+- **Design details:** `TaskItem.Create` takes the `Project`, so the task inherits the project's organization; `AssignTo` takes a `Membership`, so cross-tenant assignment is rejected by the domain itself. `TaskItem`/`TaskItemStatus` avoid clashing with `System.Threading.Tasks`.
+- **Alternatives:** Anemic entities + rules in services (simpler at first, rules get duplicated); full domain events with a dispatcher such as MediatR (more infrastructure than this project needs).
+- **Consequences:** Rules are unit-tested without a database. Infrastructure must persist `PendingActivity` and clear it after saving.
