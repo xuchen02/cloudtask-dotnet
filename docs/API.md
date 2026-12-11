@@ -16,6 +16,17 @@ Errors use RFC 9457 Problem Details (`application/problem+json`).
 | POST | `/auth/logout` | Revoke refresh token | 204 |
 | GET | `/users/me` | Current user profile | 200 |
 
+### `POST /auth/register` (implemented)
+
+```json
+{ "email": "ana@example.com", "password": "correct horse battery", "displayName": "Ana" }
+```
+
+- Email: trimmed, stored lower-case, unique case-insensitively. Password: 12–128 characters, no composition rules (NIST SP 800-63B). Display name: 1–100 characters.
+- **201** + `Location: /api/v1/users/me`, body `{ id, email, displayName, createdAt }` (never the password or its hash).
+- **400** `ValidationProblemDetails` with `errors` per field (`email`, `password`, `displayName`).
+- **409** when the email is already registered. This reveals that an account exists; accepted for v1 and mitigated by rate limiting (#23).
+
 ## Organizations and members
 
 | Method | Route | Min. role | Success |

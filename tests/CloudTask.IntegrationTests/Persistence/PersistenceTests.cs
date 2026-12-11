@@ -1,3 +1,4 @@
+using CloudTask.Application.Common;
 using CloudTask.Domain.ActivityLog;
 using CloudTask.Domain.Organizations;
 using CloudTask.Domain.Projects;
@@ -89,15 +90,17 @@ public sealed class PersistenceTests(PostgresDatabaseFixture database) : IAsyncL
     }
 
     [Fact]
-    public async Task Database_RejectsDuplicateEmail()
+    public async Task Database_RejectsDuplicateEmail_AsConflict()
     {
         await SeedAsync();
         await using var db = database.CreateDbContext();
         db.Users.Add(User.Register("ANA@example.com", "hash", "Another Ana", Now));
 
-        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+        // The unique index (citext, so case-insensitive) decides; the context reports it as a conflict (409).
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => db.SaveChangesAsync(Ct));
 
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
+        var databaseError = Assert.IsType<PostgresException>(Assert.IsType<DbUpdateException>(exception.InnerException).InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, databaseError.SqlState);
     }
 
     [Fact]

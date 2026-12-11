@@ -1,5 +1,7 @@
 using System.Reflection;
 
+using CloudTask.Application.Abstractions;
+using CloudTask.Application.Common;
 using CloudTask.Application.Tenancy;
 using CloudTask.Domain.ActivityLog;
 using CloudTask.Domain.Common;
@@ -9,6 +11,8 @@ using CloudTask.Domain.Tasks;
 using CloudTask.Domain.Users;
 
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 namespace CloudTask.Infrastructure.Persistence;
 
@@ -21,7 +25,7 @@ namespace CloudTask.Infrastructure.Persistence;
 /// </list>
 /// Both fail closed: with no resolved tenant, queries return nothing and tenant writes are refused.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), IAppDbContext
 {
     /// <summary>Name of the query filter; use <c>IgnoreQueryFilters([TenantFilter])</c> only for deliberate cross-tenant reads.</summary>
     public const string TenantFilter = "Tenant";
@@ -62,7 +66,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         EnsureWritesStayInCurrentTenant();
 
-        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        int result;
+        try
+        {
+            result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Two requests raced past an existence check; the unique index decided. Callers answer 409.
+            throw new ConflictException("A record with the same unique value already exists.", exception);
+        }
 
         trackedEntities.ForEach(entity => entity.ClearPendingActivity());
         return result;
