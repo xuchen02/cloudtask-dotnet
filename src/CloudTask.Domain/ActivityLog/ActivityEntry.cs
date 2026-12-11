@@ -9,8 +9,6 @@ namespace CloudTask.Domain.ActivityLog;
 /// </summary>
 public sealed class ActivityEntry : Entity, ITenantOwned
 {
-    private readonly List<FieldChange> _changes;
-
     internal ActivityEntry(
         Guid organizationId,
         Guid actorId,
@@ -25,8 +23,14 @@ public sealed class ActivityEntry : Entity, ITenantOwned
         EntityType = entityType;
         EntityId = entityId;
         Action = action;
-        _changes = [.. changes];
+        Changes = [.. changes];
         OccurredAt = occurredAt;
+    }
+
+    /// <summary>Used by EF Core when loading from the database.</summary>
+    private ActivityEntry()
+    {
+        Changes = [];
     }
 
     public Guid OrganizationId { get; private set; }
@@ -39,7 +43,8 @@ public sealed class ActivityEntry : Entity, ITenantOwned
 
     public ActivityAction Action { get; private set; }
 
-    public IReadOnlyList<FieldChange> Changes => _changes;
+    /// <summary>The fields that changed. Stored as a single <c>jsonb</c> column.</summary>
+    public IReadOnlyList<FieldChange> Changes { get; private set; }
 
     public DateTimeOffset OccurredAt { get; private set; }
 }

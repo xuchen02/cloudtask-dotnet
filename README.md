@@ -52,6 +52,27 @@ docker compose down -v      # stop AND delete all local data
 - Listens on `127.0.0.1:5433` (only reachable from this machine; 5433 avoids clashing with a locally installed PostgreSQL on 5432). Change it with `POSTGRES_PORT`.
 - `.env` holds local credentials and is git-ignored; only `.env.example` is committed.
 
+### Connection string and migrations
+
+The API reads the `ConnectionStrings:CloudTask` setting. Locally, keep it in
+[user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) (stored outside the repository):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:CloudTask" \
+  "Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<your .env password>" \
+  --project src/CloudTask.Api
+```
+
+Apply the schema with the repository-local EF Core tool (`dotnet tool restore` installs it):
+
+```bash
+dotnet tool restore
+export ConnectionStrings__CloudTask="Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<...>"
+dotnet ef database update --project src/CloudTask.Infrastructure --startup-project src/CloudTask.Infrastructure
+```
+
+Migrations are never applied automatically at API startup; see [ADR-010](docs/DECISIONS.md).
+
 ## Getting started
 
 ```bash
