@@ -1,3 +1,4 @@
+using CloudTask.Application.Auth;
 using CloudTask.Application.Users;
 
 using FluentValidation;
@@ -12,7 +13,14 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+
+        services.AddScoped<TokenIssuer>();
         services.AddScoped<RegisterUserHandler>();
+        services.AddScoped<LoginHandler>();
+        services.AddScoped<RefreshHandler>();
+        services.AddScoped<LogoutHandler>();
+        services.AddScoped<GetCurrentUserHandler>();
+
         return services;
     }
 }

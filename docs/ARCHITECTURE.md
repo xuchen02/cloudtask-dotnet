@@ -105,7 +105,10 @@ setting a different one later throws.
 
 - Passwords: ASP.NET Core Identity `PasswordHasher<User>` (PBKDF2, salted, versioned). We do not take the full Identity UI/stores — only the hasher — to keep the model small and understandable.
 - Access token: JWT, 15 min, signed HS256 with a key from configuration (user-secrets locally, Key Vault / env var in Azure). Claims: `sub`, `email`, `jti`.
-- Refresh token: random 256-bit value, **stored hashed**, 7-day lifetime, rotated on every use; reuse of a revoked token revokes the whole family.
+- Refresh token: random 256-bit value (base64url), **stored as SHA-256 hash**, 7-day lifetime, rotated on every use; reuse of a revoked token revokes the whole family (RFC 9700 §4.14.2). Concurrent refreshes of one token: `xmin` concurrency token, only one wins. Logout revokes the family.
+- Validation: issuer, audience, lifetime (30 s clock skew) and **only HS256** accepted (rejects `alg: none`). Claims are not remapped (`sub` stays `sub`).
+- Authorization fallback policy: every endpoint requires an authenticated user unless marked `AllowAnonymous` (register, login, refresh, health). Anonymous calls to unknown routes therefore get 401, not 404.
+- `JwtOptions` are validated at startup (`ValidateOnStart`): a missing or short key stops the API.
 - Authorization: per-organization role from `Membership`, expressed as named policies (`RequireViewer`, `RequireMember`, `RequireAdmin`, `RequireOwner`).
 - Rate limiting on `/auth/*` with the built-in ASP.NET Core rate limiter.
 

@@ -74,7 +74,9 @@ erDiagram
         text token_hash "unique"
         uuid family_id
         timestamptz expires_at
+        timestamptz created_at
         timestamptz revoked_at "nullable"
+        xid xmin "concurrency token"
     }
 ```
 

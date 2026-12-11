@@ -45,6 +45,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     /// <summary>
     /// Read by the query filters each time a query runs. <see cref="Guid.Empty"/> while unresolved,
     /// which matches no row, so a forgotten tenant resolution leaks nothing.

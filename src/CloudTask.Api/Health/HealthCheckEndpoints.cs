@@ -17,13 +17,15 @@ public static class HealthCheckEndpoints
         endpoints.MapHealthChecks("/health/live", new HealthCheckOptions
         {
             Predicate = _ => false,
-        });
+        })
+        .AllowAnonymous(); // probes from the orchestrator carry no token
 
         // Readiness: every dependency tagged "ready" is reachable.
         endpoints.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains(ReadyTag),
-        });
+        })
+        .AllowAnonymous(); // probes from the orchestrator carry no token
 
         return endpoints;
     }

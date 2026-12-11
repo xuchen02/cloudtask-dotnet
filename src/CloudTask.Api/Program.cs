@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 
+using CloudTask.Api.Auth;
 using CloudTask.Api.Endpoints;
 using CloudTask.Api.Errors;
 using CloudTask.Api.Health;
@@ -18,6 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("CloudTask")
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddCloudTaskAuthentication(builder.Configuration);
 
 // JSON contract: camelCase (default) and enums as strings (docs/API.md).
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -39,6 +41,9 @@ app.UseExceptionHandler();
 
 // Empty error responses (404, 405...) also get a Problem Details body.
 app.UseStatusCodePages();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapCloudTaskHealthChecks();
 app.MapAuthEndpoints();

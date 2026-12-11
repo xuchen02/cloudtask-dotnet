@@ -26,6 +26,8 @@ public interface IAppDbContext
 
     DbSet<ActivityEntry> ActivityEntries { get; }
 
+    DbSet<RefreshToken> RefreshTokens { get; }
+
     /// <summary>Saves all changes in one transaction. A unique-constraint violation surfaces as <see cref="Common.ConflictException"/>.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

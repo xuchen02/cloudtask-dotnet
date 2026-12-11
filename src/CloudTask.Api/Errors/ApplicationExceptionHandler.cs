@@ -18,6 +18,8 @@ internal sealed class ApplicationExceptionHandler(IProblemDetailsService problem
         var (status, title) = exception switch
         {
             DomainException => (StatusCodes.Status400BadRequest, "The request breaks a business rule."),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Authentication failed."),
+            NotFoundException => (StatusCodes.Status404NotFound, "The resource was not found."),
             ConflictException => (StatusCodes.Status409Conflict, "The request conflicts with the current state."),
             _ => (0, string.Empty),
         };

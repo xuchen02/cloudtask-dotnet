@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantResolver, TenantResolver>();
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>(); // needs JwtOptions, configured by the host
         services.AddSingleton(TimeProvider.System);
 
         return services;

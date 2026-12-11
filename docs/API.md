@@ -27,6 +27,36 @@ Errors use RFC 9457 Problem Details (`application/problem+json`).
 - **400** `ValidationProblemDetails` with `errors` per field (`email`, `password`, `displayName`).
 - **409** when the email is already registered. This reveals that an account exists; accepted for v1 and mitigated by rate limiting (#23).
 
+### `POST /auth/login` (implemented)
+
+`{ "email": "...", "password": "..." }` → **200**
+
+```json
+{
+  "accessToken": "eyJ...", "accessTokenExpiresAt": "2026-12-11T12:15:00+00:00",
+  "refreshToken": "base64url, 43 chars", "refreshTokenExpiresAt": "2026-12-18T12:00:00+00:00",
+  "tokenType": "Bearer"
+}
+```
+
+**401** with the same message for an unknown email and a wrong password (and similar response time),
+so the endpoint cannot be used to discover accounts.
+
+### `POST /auth/refresh` (implemented)
+
+`{ "refreshToken": "..." }` → **200** with a new pair (same shape as login). The used refresh token
+is revoked. Presenting an already-used token → **401** and the whole session is revoked
+(the user must log in again). Unknown or expired → **401**.
+
+### `POST /auth/logout` (implemented, Bearer)
+
+`{ "refreshToken": "..." }` → **204**. Revokes that session if it belongs to the caller; otherwise
+does nothing and still answers 204.
+
+### `GET /users/me` (implemented, Bearer)
+
+→ **200** `{ id, email, displayName, createdAt }`.
+
 ## Organizations and members
 
 | Method | Route | Min. role | Success |

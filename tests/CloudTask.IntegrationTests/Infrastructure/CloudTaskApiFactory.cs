@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -9,10 +11,14 @@ namespace CloudTask.IntegrationTests.Infrastructure;
 /// </summary>
 public class CloudTaskApiFactory(string connectionString) : WebApplicationFactory<Program>
 {
+    /// <summary>Fresh random signing key per factory: no secret is ever committed, not even for tests.</summary>
+    public string JwtSigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:CloudTask", connectionString);
+        builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
     }
 }
 
