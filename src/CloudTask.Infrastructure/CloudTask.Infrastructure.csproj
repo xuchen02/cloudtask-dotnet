@@ -2,6 +2,16 @@
 
   <!-- Implements Application ports: EF Core/PostgreSQL, JWT, password hashing. -->
   <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- Design-time only (migrations); not shipped with the application. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CloudTask.Application\CloudTask.Application.csproj" />
     <ProjectReference Include="..\CloudTask.Domain\CloudTask.Domain.csproj" />
   </ItemGroup>

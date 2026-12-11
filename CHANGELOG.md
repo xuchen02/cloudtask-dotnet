@@ -15,3 +15,4 @@ uses [Semantic Versioning](https://semver.org/).
 - Health check endpoints `/health/live` and `/health/ready`, JSON console logging outside Development, and RFC 9457 Problem Details for unhandled errors and empty error responses.
 - `docker-compose.yml` with a local PostgreSQL 18 (localhost-only port 5433, named volume, health check) and `.env.example`; CI validates the compose file.
 - Domain model: User, Organization, Membership with role hierarchy (RolePolicy), Project, TaskItem with status state machine, and self-recorded ActivityEntry history; 93 unit tests.
+- EF Core 10 + PostgreSQL persistence: AppDbContext, entity configurations, initial migration with composite tenant foreign keys, citext, jsonb and xmin concurrency; activity entries saved in the same transaction; `/health/ready` checks PostgreSQL; ADR-010.

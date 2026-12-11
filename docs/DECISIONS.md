@@ -52,3 +52,15 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Design details:** `TaskItem.Create` takes the `Project`, so the task inherits the project's organization; `AssignTo` takes a `Membership`, so cross-tenant assignment is rejected by the domain itself. `TaskItem`/`TaskItemStatus` avoid clashing with `System.Threading.Tasks`.
 - **Alternatives:** Anemic entities + rules in services (simpler at first, rules get duplicated); full domain events with a dispatcher such as MediatR (more infrastructure than this project needs).
 - **Consequences:** Rules are unit-tested without a database. Infrastructure must persist `PendingActivity` and clear it after saving.
+
+## ADR-010 EF Core persistence: database constraints back up the domain, explicit migrations
+- **Context:** Tenant isolation and consistency must not depend only on application code, and schema changes must be reviewable and safe with several API instances.
+- **Decision:**
+  - Fluent configuration per entity (`IEntityTypeConfiguration<T>`), snake_case naming, `citext` emails, enums as `smallint`, activity changes as `jsonb`.
+  - **Composite foreign keys enforce tenancy in PostgreSQL:** `tasks(project_id, organization_id) → projects(id, organization_id)` and `tasks(organization_id, assignee_id) → memberships(organization_id, user_id)`.
+  - Optimistic concurrency on tasks through the `xmin` system column (shadow property, no extra column).
+  - `AppDbContext.SaveChangesAsync` writes pending activity entries in the same transaction; synchronous `SaveChanges` is blocked.
+  - Migrations are generated with a repository-local `dotnet ef` tool and a design-time factory. They are applied explicitly (`dotnet ef database update` locally; a migration bundle in the deployment pipeline), **never at API startup**.
+  - Generated migration code is excluded from analyzers via `Migrations/.editorconfig`.
+- **Alternatives:** `Database.Migrate()` at startup (simple, but races between instances and gives the runtime account DDL rights); data annotations on entities (would put persistence concerns in the domain).
+- **Consequences:** Even a bug in a future endpoint cannot create a cross-tenant task or assignment. Removing a member requires unassigning their tasks first, which is enforced by the database.
