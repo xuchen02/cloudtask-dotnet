@@ -4,7 +4,7 @@ using CloudTask.IntegrationTests.Infrastructure;
 
 namespace CloudTask.IntegrationTests;
 
-public sealed class HealthCheckTests(CloudTaskApiFactory factory) : IClassFixture<CloudTaskApiFactory>
+public sealed class HealthCheckTests(NoDatabaseApiFactory factory) : IClassFixture<NoDatabaseApiFactory>
 {
     [Fact]
     public async Task Live_WhenDatabaseIsUnavailable_StillReturnsHealthy()

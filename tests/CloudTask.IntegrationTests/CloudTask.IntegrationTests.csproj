@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests through the real HTTP pipeline (and, from M2, a real PostgreSQL). -->
+  <!-- Tests through the real HTTP pipeline and a real PostgreSQL (Testcontainers; requires Docker). -->
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CloudTask.Api\CloudTask.Api.csproj" />
+    <ProjectReference Include="..\..\src\CloudTask.Infrastructure\CloudTask.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
