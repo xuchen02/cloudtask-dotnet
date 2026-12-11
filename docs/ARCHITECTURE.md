@@ -87,15 +87,19 @@ sequenceDiagram
 **Tenant resolution:** the organization is explicit in the route
 (`/organizations/{orgId}/...`). A user can belong to several organizations, so putting
 the tenant in the JWT would force a new token per org switch. An endpoint filter loads the
-caller's `Membership` for `orgId`; if none exists → **404**. Otherwise it populates a scoped
-`ITenantContext { OrganizationId, UserId, Role }`.
+caller's `Membership` for `orgId` (`ITenantResolver`); if none exists → **404**. Otherwise it populates a scoped
+`ITenantContext { OrganizationId, UserId, Role }`. A request works in exactly one organization:
+setting a different one later throws.
 
 **Defense in depth:**
 1. Authorization — membership + role policy checked before any handler runs.
-2. Data access — EF Core global query filter `e => e.OrganizationId == tenant.OrganizationId` on every `ITenantOwned` entity, so a forgotten `Where` cannot leak data.
-3. Writes — `SaveChanges` stamps `OrganizationId` from `ITenantContext` on new entities and rejects modified entities whose `OrganizationId` differs.
-4. Cross-entity checks — assignee must be a member of the same org; project must belong to the same org.
-5. Tests — a dedicated integration test suite seeds two organizations and attempts every endpoint cross-tenant.
+2. Data access — a named EF Core query filter (`AppDbContext.TenantFilter`) `e => e.OrganizationId == tenant.OrganizationId` is applied automatically to every `ITenantOwned` entity, so a forgotten `Where` cannot leak data. It also narrows `ExecuteUpdate`/`ExecuteDelete`.
+3. Writes — `SaveChangesAsync` throws `TenantIsolationException` for any added, modified or deleted tenant-owned entity whose current or original `OrganizationId` is not the current tenant. New entities get their organization from the domain (`Project.Create(organizationId, …)`, `TaskItem.Create(project, …)`); the context checks it instead of overwriting it, because silently "fixing" a wrong organization would hide a bug (ADR-011).
+4. Fail closed — with no resolved tenant, filters match no rows and tenant writes are refused. Users and organizations are not tenant-owned and stay visible (sign-in and tenant resolution need them).
+5. Cross-entity checks — assignee must be a member of the same org; project must belong to the same org (domain + composite foreign keys, ADR-010).
+6. Tests — integration tests seed two organizations and attempt cross-tenant reads, writes, moves, deletes and bulk operations against real PostgreSQL; endpoint-level cross-tenant tests are added with each endpoint.
+
+**Deliberate bypass:** only `IgnoreQueryFilters([AppDbContext.TenantFilter])`, used today solely by `TenantResolver` to find the caller's own membership before the tenant is known. Every new use must be justified in review.
 
 ## Authentication and authorization
 

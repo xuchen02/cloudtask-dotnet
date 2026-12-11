@@ -1,3 +1,5 @@
+using CloudTask.Application.Tenancy;
+using CloudTask.Domain.Organizations;
 using CloudTask.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -32,9 +34,24 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 
-    /// <summary>A fresh context with its own change tracker, as a new HTTP request would get.</summary>
-    public AppDbContext CreateDbContext() =>
-        new(_options ?? throw new InvalidOperationException("Fixture not initialized."));
+    /// <summary>Stands in for the caller when a test works inside an organization.</summary>
+    public static Guid TestUserId { get; } = Guid.CreateVersion7();
+
+    /// <summary>
+    /// A fresh context with its own change tracker, as a new HTTP request would get.
+    /// Pass an organization to work inside that tenant. Without one the tenant is unresolved,
+    /// so tenant data is invisible and tenant writes are refused, like a request before resolution.
+    /// </summary>
+    public AppDbContext CreateDbContext(Guid? organizationId = null)
+    {
+        var tenant = new TenantContext();
+        if (organizationId is { } id)
+        {
+            tenant.Set(id, TestUserId, Role.Owner);
+        }
+
+        return new AppDbContext(_options ?? throw new InvalidOperationException("Fixture not initialized."), tenant);
+    }
 
     /// <summary>Deletes all rows from every application table, keeping the schema.</summary>
     public async Task ResetAsync()

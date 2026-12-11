@@ -64,3 +64,13 @@ Status: **Proposed** until approved, then **Accepted**.
   - Generated migration code is excluded from analyzers via `Migrations/.editorconfig`.
 - **Alternatives:** `Database.Migrate()` at startup (simple, but races between instances and gives the runtime account DDL rights); data annotations on entities (would put persistence concerns in the domain).
 - **Consequences:** Even a bug in a future endpoint cannot create a cross-tenant task or assignment. Removing a member requires unassigning their tasks first, which is enforced by the database.
+
+## ADR-011 Tenant isolation in the data layer: automatic query filters and a fail-closed write guard
+- **Context:** Every endpoint added in later milestones will read and write tenant data. Relying on each handler to remember `Where(x => x.OrganizationId == ...)` would make a single forgotten clause a data leak between customers.
+- **Decision:**
+  - A scoped `ITenantContext` (Application) is filled once per request by `ITenantResolver` from the caller's membership in the route's organization; unknown or foreign organizations resolve to "not found".
+  - `AppDbContext` applies a **named** query filter (`"Tenant"`) to every entity implementing `ITenantOwned`, discovered by reflection so a new entity cannot be forgotten. The filter reads the tenant per query (parameterized, the model is still cached once).
+  - `SaveChangesAsync` **rejects** (rather than stamps) writes to other organizations, checking both current and original `OrganizationId`, so moving a row between tenants is impossible too.
+  - Unresolved tenant ⇒ no tenant rows are visible and tenant writes throw (fail closed).
+- **Alternatives:** PostgreSQL Row-Level Security (strongest, but needs a per-connection session variable, complicates pooling and migrations; can be added later as another layer); a separate database or schema per tenant (operationally heavy for a portfolio SaaS); stamping `OrganizationId` automatically (hides bugs where the wrong organization was passed).
+- **Consequences:** Handlers stay simple and cannot leak by omission. Cross-tenant reads require an explicit, reviewable `IgnoreQueryFilters([AppDbContext.TenantFilter])`. Raw SQL bypasses the filter, so it must always include the organization (composite foreign keys still protect integrity).
