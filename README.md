@@ -81,6 +81,18 @@ dotnet build
 dotnet test --solution CloudTask.slnx
 ```
 
+## Testing
+
+| Project | What it covers | Needs |
+|---------|----------------|-------|
+| `CloudTask.UnitTests` | Domain rules, role policy, task lifecycle, architecture dependency rule | nothing |
+| `CloudTask.IntegrationTests` | HTTP pipeline, health checks, error handling, EF Core persistence and database constraints | **Docker** (running) |
+
+Integration tests start a throw-away `postgres:18-alpine` container with
+[Testcontainers](https://dotnet.testcontainers.org/), apply all migrations from scratch and reset
+the data before each test. They never touch your local `docker compose` database.
+Tests that share the container run sequentially (xUnit collection `Database`).
+
 ## Running the API
 
 ```bash

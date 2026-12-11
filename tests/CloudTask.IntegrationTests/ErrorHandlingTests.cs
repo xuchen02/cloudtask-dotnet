@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CloudTask.IntegrationTests;
 
-public sealed class ErrorHandlingTests(CloudTaskApiFactory factory) : IClassFixture<CloudTaskApiFactory>
+public sealed class ErrorHandlingTests(NoDatabaseApiFactory factory) : IClassFixture<NoDatabaseApiFactory>
 {
     private const string ProblemJson = "application/problem+json";
     private const string ThrowingPath = "/__test/throw";
