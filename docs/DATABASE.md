@@ -85,6 +85,7 @@ erDiagram
 - **Tenant column on child tables.** `tasks.organization_id` duplicates what could be reached through `projects`. It is intentional: the global query filter and indexes work on a single table without joins, and a composite FK `(project_id, organization_id) → projects(id, organization_id)` makes it impossible for a task to point to a project of another org.
 - **Enums as `smallint`** with EF value conversion: compact and fast; the API exposes them as strings.
 - **Activity log is append-only**, written in the same transaction as the change it describes (consistency without a message bus).
+- **Deleting an organization** deletes its tasks first and then the organization (cascading to memberships, projects and activity), in one transaction. Order matters: `tasks → memberships` is RESTRICT, and PostgreSQL executes a cascade as separate internal statements, so deleting memberships while tasks still reference them fails even with NO ACTION. Removing a single member who still has assigned tasks is refused (409 in the API, RESTRICT in the database).
 - **Soft archive for projects** (`is_archived`) instead of deletes, so history stays intact. Tasks can be hard-deleted by Admins; the activity entry remains.
 - **Optimistic concurrency** on tasks with PostgreSQL's system column `xmin` (Npgsql maps it as a concurrency token, no extra column).
 - **Email uniqueness** case-insensitive via the `citext` extension.

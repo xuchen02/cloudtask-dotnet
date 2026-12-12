@@ -99,7 +99,9 @@ setting a different one later throws.
 5. Cross-entity checks — assignee must be a member of the same org; project must belong to the same org (domain + composite foreign keys, ADR-010).
 6. Tests — integration tests seed two organizations and attempt cross-tenant reads, writes, moves, deletes and bulk operations against real PostgreSQL; endpoint-level cross-tenant tests are added with each endpoint.
 
-**Deliberate bypass:** only `IgnoreQueryFilters([AppDbContext.TenantFilter])`, used today solely by `TenantResolver` to find the caller's own membership before the tenant is known. Every new use must be justified in review.
+**Deliberate bypass:** only `IgnoreQueryFilters([TenantFilters.Name])`, always narrowed to the caller's own memberships: `TenantResolver` (find the membership for the requested organization before the tenant is known) and `ListMyOrganizationsHandler` (list the organizations the caller belongs to). Every new use must be justified in review.
+
+**HTTP wiring:** the `/organizations/{orgId}` route group carries `TenantResolutionFilter`, which calls `ITenantResolver` and answers 404 before any handler runs. Handlers then check the minimum role (`EnsureRoleAtLeast`, 403) and `RolePolicy` for member management. Because membership is checked on every request, removing a member takes effect immediately, even if their access token is still valid.
 
 ## Authentication and authorization
 

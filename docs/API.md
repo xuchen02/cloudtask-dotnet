@@ -71,6 +71,21 @@ does nothing and still answers 204.
 | PATCH | `/organizations/{orgId}/members/{userId}` | Admin (Owner for Admin changes) | 200 |
 | DELETE | `/organizations/{orgId}/members/{userId}` | Admin | 204 |
 
+**Implemented (#12).** Every `/organizations/{orgId}/...` route first resolves the tenant from the
+caller's membership: non-members and unknown ids get the same **404**. Inside the organization, a
+role below the one in the table gets **403**. Role rules (`RolePolicy`): nobody can change or remove
+the Owner or promote to Owner; the Owner manages everyone else; an Admin manages Members and Viewers
+only (cannot add, change or remove Admins).
+
+- `POST /organizations` `{ name, slug }` → **201** `{ id, name, slug, createdAt, myRole: "Owner" }`; slug: 3–50 lower-case letters, digits, single hyphens, unique (**409**), immutable afterwards.
+- `GET /organizations` → organizations the caller belongs to, each with `myRole`.
+- `PATCH /organizations/{orgId}` `{ name }` → renames.
+- `DELETE /organizations/{orgId}` → **204**; deletes all its projects, tasks, memberships and activity.
+- `GET .../members` → `[{ userId, email, displayName, role, joinedAt }]`.
+- `POST .../members` `{ email, role }` → **201**; **404** if no user has that email, **409** if already a member, **400** for `Owner`.
+- `PATCH .../members/{userId}` `{ role }` → **200**.
+- `DELETE .../members/{userId}` → **204**; **409** while the member still has assigned tasks. The removed user's existing access token stops opening the organization immediately (membership is checked per request).
+
 ## Projects
 
 | Method | Route | Min. role | Success |

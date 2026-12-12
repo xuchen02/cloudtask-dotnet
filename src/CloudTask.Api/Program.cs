@@ -47,5 +47,6 @@ app.UseAuthorization();
 
 app.MapCloudTaskHealthChecks();
 app.MapAuthEndpoints();
+app.MapOrganizationEndpoints();
 
 app.Run();

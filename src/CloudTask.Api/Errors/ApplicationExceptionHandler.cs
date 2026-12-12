@@ -20,6 +20,7 @@ internal sealed class ApplicationExceptionHandler(IProblemDetailsService problem
             DomainException => (StatusCodes.Status400BadRequest, "The request breaks a business rule."),
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Authentication failed."),
             NotFoundException => (StatusCodes.Status404NotFound, "The resource was not found."),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Your role does not allow this action."),
             ConflictException => (StatusCodes.Status409Conflict, "The request conflicts with the current state."),
             _ => (0, string.Empty),
         };

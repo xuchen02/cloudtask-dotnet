@@ -28,7 +28,7 @@ namespace CloudTask.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : DbContext(options), IAppDbContext
 {
     /// <summary>Name of the query filter; use <c>IgnoreQueryFilters([TenantFilter])</c> only for deliberate cross-tenant reads.</summary>
-    public const string TenantFilter = "Tenant";
+    public const string TenantFilter = TenantFilters.Name;
 
     private static readonly MethodInfo ApplyTenantFilterMethod =
         typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
