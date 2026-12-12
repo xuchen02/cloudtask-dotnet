@@ -20,6 +20,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Tenant isolation: scoped tenant context resolved from membership, automatic named EF Core query filter on every tenant-owned entity, fail-closed SaveChanges guard against cross-tenant writes, and two-organization isolation tests; ADR-011.
 - `POST /api/v1/auth/register`: FluentValidation input rules (400 per field), PBKDF2-SHA512 password hashing with 210,000 iterations, case-insensitive unique email (409 Problem Details, also under races); business errors mapped to Problem Details; ADR-012.
 - Login, JWT access tokens (HS256, 15 min, validated issuer/audience/lifetime/algorithm), refresh tokens stored as SHA-256 hashes with rotation, reuse detection and concurrency protection, logout and `GET /api/v1/users/me`; authorization is required by default; JWT options validated at startup.
+- Organizations and members (`/api/v1/organizations`): create (caller becomes Owner), list mine, get, rename, delete; list, add by email, change role and remove members. A tenant-resolution endpoint filter answers 404 to non-members; role rules answer 403.
 
 ### Security
 

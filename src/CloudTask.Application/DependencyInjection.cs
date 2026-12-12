@@ -1,5 +1,6 @@
+using System.Reflection;
+
 using CloudTask.Application.Auth;
-using CloudTask.Application.Users;
 
 using FluentValidation;
 
@@ -12,15 +13,21 @@ public static class DependencyInjection
     /// <summary>Registers use-case handlers and request validators.</summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+        var assembly = typeof(DependencyInjection).Assembly;
 
+        services.AddValidatorsFromAssembly(assembly, ServiceLifetime.Singleton);
         services.AddScoped<TokenIssuer>();
-        services.AddScoped<RegisterUserHandler>();
-        services.AddScoped<LoginHandler>();
-        services.AddScoped<RefreshHandler>();
-        services.AddScoped<LogoutHandler>();
-        services.AddScoped<GetCurrentUserHandler>();
+
+        // Convention: every public "...Handler" class is a use case, one per request (scoped).
+        foreach (var handler in UseCaseHandlers(assembly))
+        {
+            services.AddScoped(handler);
+        }
 
         return services;
     }
+
+    internal static IEnumerable<Type> UseCaseHandlers(Assembly assembly) =>
+        assembly.GetExportedTypes().Where(type =>
+            type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Handler", StringComparison.Ordinal));
 }
