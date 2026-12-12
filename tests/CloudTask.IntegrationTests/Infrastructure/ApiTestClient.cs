@@ -49,4 +49,20 @@ internal sealed class ApiTestClient(HttpClient client)
         Assert.True(expected == response.StatusCode, $"{method} {path}: expected {(int)expected}, got {(int)response.StatusCode}. Body: {text}");
         return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
     }
+
+    /// <summary>Signs up an owner and creates an organization; returns its id and the owner's token.</summary>
+    public async Task<(Guid OrganizationId, string OwnerToken)> CreateOrganizationAsync(string ownerEmail, string slug)
+    {
+        var owner = await SignUpAsync(ownerEmail);
+        var created = await ExpectAsync(HttpStatusCode.Created, HttpMethod.Post, "/api/v1/organizations", owner, new { name = slug, slug });
+        return (created.GetProperty("id").GetGuid(), owner);
+    }
+
+    /// <summary>Signs a user up and has the owner add them with the given role; returns their token.</summary>
+    public async Task<string> JoinAsync(Guid organizationId, string ownerToken, string email, string role)
+    {
+        var token = await SignUpAsync(email);
+        await ExpectAsync(HttpStatusCode.Created, HttpMethod.Post, $"/api/v1/organizations/{organizationId}/members", ownerToken, new { email, role });
+        return token;
+    }
 }
