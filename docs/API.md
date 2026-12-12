@@ -96,6 +96,15 @@ only (cannot add, change or remove Admins).
 | PATCH | `/organizations/{orgId}/projects/{projectId}` | Member | 200 |
 | POST | `/organizations/{orgId}/projects/{projectId}/archive` | Admin | 204 |
 
+**Implemented (#13).**
+
+- Body for create and `PATCH`: `{ name, description? }`; `PATCH` replaces both (`description: null` clears it). Name 1–100, description ≤ 2000.
+- Response: `{ id, name, description, isArchived, createdBy, createdAt }`.
+- List: `includeArchived` (default `false`), `page` (≥ 1, default 1), `pageSize` (1–100, default 20), ordered by name then id. Paged responses: `{ items, page, pageSize, totalCount, totalPages }`.
+- Archive is idempotent (**204** again). Archived projects are read-only: `PATCH` → **409**. Projects are never deleted.
+- Every create, update and archive writes an activity entry (who, when, old → new values) in the same transaction.
+- A project of another organization is **404**, even when requested through an organization the caller does belong to.
+
 ## Tasks
 
 | Method | Route | Min. role | Success |

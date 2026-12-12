@@ -32,6 +32,8 @@ internal static class OrganizationEndpoints
 
         organization.MapDelete("/", DeleteAsync).WithName("DeleteOrganization");
 
+        organization.MapProjectEndpoints();
+
         var members = organization.MapGroup("/members").WithTags("Members");
 
         members.MapGet("/", ListMembersAsync).WithName("ListMembers");
