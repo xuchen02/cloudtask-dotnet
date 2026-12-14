@@ -102,6 +102,7 @@ erDiagram
 | tasks | `(organization_id, assignee_id)` | "my tasks" |
 | tasks | `(organization_id, due_date)` | due-date filter |
 | activity_entries | `(organization_id, entity_id, occurred_at desc)` | task history |
+| activity_entries | `(organization_id, occurred_at desc)` | organization activity feed |
 | refresh_tokens | unique `(token_hash)` | refresh |
 
 Text search on task title starts with `ILIKE` (fine at portfolio scale); a `pg_trgm` index is a documented future improvement.

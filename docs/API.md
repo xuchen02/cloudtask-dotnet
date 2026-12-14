@@ -154,7 +154,6 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
   - The assignee must be a member of the organization (FR-8). Otherwise **400**, with the same message for an unknown user id, so the endpoint does not reveal who exists in other organizations. Viewers can be assignees but cannot assign.
   - Re-assigning the same user, or unassigning an unassigned task, changes nothing and writes no activity. Cancelled tasks → **400**; archived projects → **409**.
 - Coming next:
-  - activity endpoint: #16
   - remaining list filters and sort: #17
   - `version` / `If-Match`: #19
 
@@ -163,6 +162,16 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
 | Method | Route | Min. role | Success |
 |--------|-------|-----------|---------|
 | GET | `/organizations/{orgId}/activity?entityType=&page=&pageSize=` | Viewer | 200 |
+| GET | `/organizations/{orgId}/projects/{projectId}/activity?page=&pageSize=` | Viewer | 200 |
+| GET | `/organizations/{orgId}/tasks/{taskId}/activity?page=&pageSize=` | Viewer | 200 |
+
+**Implemented (#16).**
+
+- Paged response (newest first) of `{ id, entityType, entityId, action, actor: { userId, displayName }, changes: [{ field, oldValue, newValue }], occurredAt }`.
+- `entityType` is `Project` or `Task` (anything else → **400**). `action` is one of `Created`, `Updated`, `StatusChanged`, `Assigned`, `Unassigned`, `Archived` or `Deleted`.
+- A project's or task's history is read from the log itself, so a **deleted task's history stays readable**. An id with no history in this organization, or of the other kind (a project id on the task route), returns **404**.
+- Actors who have since left the organization still appear by name.
+- Entries written in the same request share `occurredAt`. Their relative order is stable across pages but not guaranteed to be the order they were written in.
 
 ## Health (no auth, outside `/api/v1`)
 

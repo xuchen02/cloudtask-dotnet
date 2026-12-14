@@ -34,6 +34,7 @@ internal static class OrganizationEndpoints
 
         organization.MapProjectEndpoints();
         organization.MapTaskEndpoints();
+        organization.MapActivityEndpoints();
 
         var members = organization.MapGroup("/members").WithTags("Members");
 
