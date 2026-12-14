@@ -28,6 +28,10 @@ internal static class TaskEndpoints
             .AddEndpointFilter<ValidationFilter<UpdateTaskRequest>>()
             .WithName("UpdateTask");
 
+        tasks.MapPut("/{taskId:guid}/assignee", AssignAsync)
+            .AddEndpointFilter<ValidationFilter<AssignTaskRequest>>()
+            .WithName("AssignTask");
+
         tasks.MapDelete("/{taskId:guid}", DeleteAsync).WithName("DeleteTask");
 
         return organization;
@@ -49,6 +53,10 @@ internal static class TaskEndpoints
 
     private static async Task<Ok<TaskResponse>> UpdateAsync(
         Guid taskId, UpdateTaskRequest request, UpdateTaskHandler handler, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await handler.HandleAsync(taskId, request, cancellationToken));
+
+    private static async Task<Ok<TaskResponse>> AssignAsync(
+        Guid taskId, AssignTaskRequest request, AssignTaskHandler handler, CancellationToken cancellationToken) =>
         TypedResults.Ok(await handler.HandleAsync(taskId, request, cancellationToken));
 
     private static async Task<NoContent> DeleteAsync(Guid taskId, DeleteTaskHandler handler, CancellationToken cancellationToken)
