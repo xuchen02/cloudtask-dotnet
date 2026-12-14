@@ -69,14 +69,6 @@ public sealed class UpdateTaskValidator : AbstractValidator<UpdateTaskRequest>
     }
 }
 
-/// <summary>Filters beyond the project (status, assignee, due dates, search, sort) arrive with #17.</summary>
-public sealed record ListTasksQuery(Guid? ProjectId, int? Page, int? PageSize);
-
-public sealed class ListTasksValidator : AbstractValidator<ListTasksQuery>
-{
-    public ListTasksValidator() => this.AddPagingRules(q => q.Page, q => q.PageSize);
-}
-
 public sealed class CreateTaskHandler(IAppDbContext db, ITenantContext tenant, TimeProvider clock)
 {
     public async Task<TaskResponse> HandleAsync(Guid projectId, CreateTaskRequest request, CancellationToken cancellationToken)
@@ -95,28 +87,6 @@ public sealed class CreateTaskHandler(IAppDbContext db, ITenantContext tenant, T
         await db.SaveChangesAsync(cancellationToken);
 
         return TaskResponse.From(task);
-    }
-}
-
-public sealed class ListTasksHandler(IAppDbContext db, ITenantContext tenant)
-{
-    public async Task<PagedResponse<TaskResponse>> HandleAsync(ListTasksQuery query, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-        tenant.EnsureResolved();
-
-        var tasks = db.Tasks.AsNoTracking();
-        if (query.ProjectId is { } projectId)
-        {
-            tasks = tasks.Where(t => t.ProjectId == projectId);
-        }
-
-        // Newest first; Id breaks ties so paging is stable.
-        return await tasks
-            .OrderByDescending(t => t.CreatedAt).ThenBy(t => t.Id)
-            .Select(t => new TaskResponse(
-                t.Id, t.ProjectId, t.Title, t.Description, t.Status, t.Priority, t.AssigneeId, t.DueDate, t.CreatedAt, t.UpdatedAt))
-            .ToPagedAsync(query.Page, query.PageSize, cancellationToken);
     }
 }
 

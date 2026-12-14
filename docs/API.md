@@ -148,14 +148,22 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
   - Details are applied before the status, so "edit and cancel" works in one request.
 - `DELETE` (Admin) → **204**. The task's activity history is kept and ends with a `Deleted` entry.
 - Tasks of an archived project are read-only: create, `PATCH` and `DELETE` return **409**; reading still works.
-- `GET .../tasks?projectId=&page=&pageSize=` returns tasks newest first (id as tie-breaker), in the paged response shape.
+- `GET .../tasks` (#17) returns the paged response shape. Filters are combined with AND:
+  - `projectId`
+  - `status` and `priority`: repeatable (`status=Todo&status=InProgress` matches either)
+  - `assigneeId`: a user id, `me` (the caller) or `none` (unassigned)
+  - `dueFrom` / `dueTo`: inclusive dates; tasks without a due date never match a date filter
+  - `search`: ≤ 100 characters, case-insensitive substring of title or description. `%` and `_` match literally.
+- `sort` is a comma-separated list of `createdAt`, `updatedAt`, `dueDate`, `priority`, `status`, `title`, each optionally prefixed with `-` for descending (default `-createdAt`).
+  - `priority` and `status` sort in their natural order (`Low` → `Critical`, `Todo` → `Cancelled`), not alphabetically.
+  - Tasks without a due date sort last in both directions.
+  - The id is always the final key, so ties are ordered by creation and paging is stable.
+- Unknown values, unknown or repeated sort fields, `dueTo` before `dueFrom` or an invalid page → **400**.
 - Another organization's task or project is **404**, including through an organization the caller does belong to.
 - `PUT .../tasks/{taskId}/assignee` `{ "userId": "…" }` assigns and `{ "userId": null }` unassigns (Member+) → **200** with the task. The field is required (**400** if missing).
   - The assignee must be a member of the organization (FR-8). Otherwise **400**, with the same message for an unknown user id, so the endpoint does not reveal who exists in other organizations. Viewers can be assignees but cannot assign.
   - Re-assigning the same user, or unassigning an unassigned task, changes nothing and writes no activity. Cancelled tasks → **400**; archived projects → **409**.
-- Coming next:
-  - remaining list filters and sort: #17
-  - `version` / `If-Match`: #19
+- Coming next: `version` / `If-Match` (#19).
 
 ## Activity
 
