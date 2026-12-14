@@ -22,6 +22,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Login, JWT access tokens (HS256, 15 min, validated issuer/audience/lifetime/algorithm), refresh tokens stored as SHA-256 hashes with rotation, reuse detection and concurrency protection, logout and `GET /api/v1/users/me`; authorization is required by default; JWT options validated at startup.
 - Organizations and members (`/api/v1/organizations`): create (caller becomes Owner), list mine, get, rename, delete; list, add by email, change role and remove members. A tenant-resolution endpoint filter answers 404 to non-members; role rules answer 403.
 - Projects (`/api/v1/organizations/{orgId}/projects`): create (Member+), list with `includeArchived` and paging, get, update (Member+; 409 when archived) and idempotent archive (Admin+), each change recorded in the activity log. Reusable `PagedResponse<T>` with a 100-item page limit.
+- Tasks: create in a project (Member+), list by project with paging, get, partial `PATCH` (fields and status, following the lifecycle; `null` clears optional fields) and delete (Admin+, history kept with a `Deleted` activity entry). Tasks of archived projects are read-only (409). `PatchField<T>` distinguishes "absent" from "null" in PATCH bodies.
 
 ### Security
 
