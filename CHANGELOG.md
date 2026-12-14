@@ -25,6 +25,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Tasks: create in a project (Member+), list by project with paging, get, partial `PATCH` (fields and status, following the lifecycle; `null` clears optional fields) and delete (Admin+, history kept with a `Deleted` activity entry). Tasks of archived projects are read-only (409). `PatchField<T>` distinguishes "absent" from "null" in PATCH bodies.
 - Task assignment: `PUT .../tasks/{taskId}/assignee` with `{ userId }` or `{ userId: null }`; only members of the same organization (400 otherwise, identical for unknown users), recorded as Assigned/Unassigned activity.
 - Activity history: organization feed (`entityType` filter) and per-project / per-task history, paged newest first with actor names; deleted tasks keep a readable history. New index `(organization_id, occurred_at desc)` for the feed.
+- Task list filters and sorting: `status` / `priority` (repeatable), `assigneeId` (id, `me`, `none`), `dueFrom` / `dueTo`, case-insensitive `search` in title and description, and a whitelisted multi-key `sort` with the id as final tie-breaker.
 
 ### Security
 
