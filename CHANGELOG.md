@@ -24,6 +24,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Projects (`/api/v1/organizations/{orgId}/projects`): create (Member+), list with `includeArchived` and paging, get, update (Member+; 409 when archived) and idempotent archive (Admin+), each change recorded in the activity log. Reusable `PagedResponse<T>` with a 100-item page limit.
 - Tasks: create in a project (Member+), list by project with paging, get, partial `PATCH` (fields and status, following the lifecycle; `null` clears optional fields) and delete (Admin+, history kept with a `Deleted` activity entry). Tasks of archived projects are read-only (409). `PatchField<T>` distinguishes "absent" from "null" in PATCH bodies.
 - Task assignment: `PUT .../tasks/{taskId}/assignee` with `{ userId }` or `{ userId: null }`; only members of the same organization (400 otherwise, identical for unknown users), recorded as Assigned/Unassigned activity.
+- Activity history: organization feed (`entityType` filter) and per-project / per-task history, paged newest first with actor names; deleted tasks keep a readable history. New index `(organization_id, occurred_at desc)` for the feed.
 
 ### Security
 

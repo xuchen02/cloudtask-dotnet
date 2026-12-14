@@ -69,6 +69,10 @@ namespace CloudTask.Infrastructure.Persistence.Migrations
                     b.HasIndex("ActorId")
                         .HasDatabaseName("ix_activity_entries_actor_id");
 
+                    b.HasIndex("OrganizationId", "OccurredAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_activity_entries_organization_id_occurred_at");
+
                     b.HasIndex("OrganizationId", "EntityId", "OccurredAt")
                         .IsDescending(false, false, true)
                         .HasDatabaseName("ix_activity_entries_organization_id_entity_id_occurred_at");

@@ -37,6 +37,10 @@ internal sealed class ActivityEntryConfiguration : IEntityTypeConfiguration<Acti
         builder.HasIndex(entry => new { entry.OrganizationId, entry.EntityId, entry.OccurredAt })
             .IsDescending(false, false, true);
 
+        // Organization feed, newest first.
+        builder.HasIndex(entry => new { entry.OrganizationId, entry.OccurredAt })
+            .IsDescending(false, true);
+
         builder.HasOne<Organization>()
             .WithMany()
             .HasForeignKey(entry => entry.OrganizationId)
