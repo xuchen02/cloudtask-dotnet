@@ -169,6 +169,10 @@ public sealed class TaskItem : TrackedTenantEntity
         Touch(actorId, ActivityAction.Unassigned, now, new FieldChange(nameof(AssigneeId), Format(previous), null));
     }
 
+    /// <summary>Records who deleted the task; the caller removes it. The history outlives the task.</summary>
+    public void RecordDeletion(Guid actorId, DateTimeOffset now) =>
+        RecordActivity(Guard.NotEmpty(actorId, "Actor"), ActivityAction.Deleted, now, new FieldChange(nameof(Title), Title, null));
+
     private void Touch(Guid actorId, ActivityAction action, DateTimeOffset now, params FieldChange[] changes)
     {
         UpdatedAt = now;

@@ -137,6 +137,25 @@ Paged response:
 Concurrency: `version` is returned with each task and must be sent back on `PATCH`
 (as `If-Match` header); a stale version returns **409 Conflict**.
 
+**Implemented (#14).**
+
+- `POST .../projects/{projectId}/tasks` `{ title, description?, priority?, dueDate? }` → **201**. Starts as `Todo`; priority defaults to `Medium`. Title 1–200, description ≤ 4000, `dueDate` as `yyyy-MM-dd`.
+- Response: `{ id, projectId, title, description, status, priority, assigneeId, dueDate, createdAt, updatedAt }`.
+- `PATCH .../tasks/{taskId}` is a **partial update**:
+  - Only the fields present in the body change. `description: null` and `dueDate: null` clear those fields; a field left out keeps its value.
+  - `status` follows the lifecycle in REQUIREMENTS FR-7. An invalid move returns **400**, and the error detail lists the allowed targets.
+  - `Cancelled` is terminal: any later change returns **400**.
+  - Details are applied before the status, so "edit and cancel" works in one request.
+- `DELETE` (Admin) → **204**. The task's activity history is kept and ends with a `Deleted` entry.
+- Tasks of an archived project are read-only: create, `PATCH` and `DELETE` return **409**; reading still works.
+- `GET .../tasks?projectId=&page=&pageSize=` returns tasks newest first (id as tie-breaker), in the paged response shape.
+- Another organization's task or project is **404**, including through an organization the caller does belong to.
+- Coming next:
+  - assignment: #15
+  - activity endpoint: #16
+  - remaining list filters and sort: #17
+  - `version` / `If-Match`: #19
+
 ## Activity
 
 | Method | Route | Min. role | Success |

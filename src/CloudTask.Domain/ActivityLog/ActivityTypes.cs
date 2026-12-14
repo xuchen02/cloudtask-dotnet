@@ -14,6 +14,7 @@ public enum ActivityAction
     Assigned = 3,
     Unassigned = 4,
     Archived = 5,
+    Deleted = 6,
 }
 
 /// <summary>One field that changed, with values rendered as invariant-culture text.</summary>

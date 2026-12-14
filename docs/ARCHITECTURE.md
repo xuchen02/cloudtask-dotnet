@@ -103,6 +103,8 @@ setting a different one later throws.
 
 **HTTP wiring:** the `/organizations/{orgId}` route group carries `TenantResolutionFilter`, which calls `ITenantResolver` and answers 404 before any handler runs. Handlers then check the minimum role (`EnsureRoleAtLeast`, 403) and `RolePolicy` for member management. Because membership is checked on every request, removing a member takes effect immediately, even if their access token is still valid.
 
+**Partial updates:** PATCH bodies use `PatchField<T>` (Application/Common), a small struct with a System.Text.Json converter. A field left out of the JSON stays `IsSet = false`, while an explicit `null` is `IsSet = true` with a null value. A plain nullable property cannot tell "keep the due date" from "clear the due date".
+
 ## Authentication and authorization
 
 - Passwords: ASP.NET Core Identity `PasswordHasher<User>` (PBKDF2, salted, versioned). We do not take the full Identity UI/stores — only the hasher — to keep the model small and understandable.
