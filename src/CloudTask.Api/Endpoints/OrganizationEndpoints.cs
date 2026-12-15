@@ -1,8 +1,8 @@
 using System.Security.Claims;
 
 using CloudTask.Api.Auth;
-using CloudTask.Api.Tenancy;
 using CloudTask.Application.Organizations;
+using CloudTask.Domain.Organizations;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -20,17 +20,18 @@ internal static class OrganizationEndpoints
 
         organizations.MapGet("/", ListMineAsync).WithName("ListMyOrganizations");
 
-        // Everything under {orgId} runs inside that tenant; non-members get 404 before any handler runs.
-        var organization = organizations.MapGroup($"/{{{TenantResolutionFilter.RouteParameter}:guid}}")
-            .AddEndpointFilter<TenantResolutionFilter>();
+        // Everything under {orgId} needs a membership there (Viewer at least): the policy resolves the tenant,
+        // and non-members get 404 before any filter or handler runs (OrganizationPolicies).
+        var organization = organizations.MapGroup($"/{{{OrganizationPolicies.RouteParameter}:guid}}")
+            .RequireOrganizationRole(Role.Viewer);
 
         organization.MapGet("/", GetAsync).WithName("GetOrganization");
 
         organization.MapPatch("/", UpdateAsync)
             .Validate<UpdateOrganizationRequest>()
-            .WithName("UpdateOrganization");
+            .RequireOrganizationRole(Role.Admin).WithName("UpdateOrganization");
 
-        organization.MapDelete("/", DeleteAsync).WithName("DeleteOrganization");
+        organization.MapDelete("/", DeleteAsync).RequireOrganizationRole(Role.Owner).WithName("DeleteOrganization");
 
         organization.MapProjectEndpoints();
         organization.MapTaskEndpoints();
@@ -42,13 +43,13 @@ internal static class OrganizationEndpoints
 
         members.MapPost("/", AddMemberAsync)
             .Validate<AddMemberRequest>()
-            .WithName("AddMember");
+            .RequireOrganizationRole(Role.Admin).WithName("AddMember");
 
         members.MapPatch("/{userId:guid}", ChangeRoleAsync)
             .Validate<ChangeMemberRoleRequest>()
-            .WithName("ChangeMemberRole");
+            .RequireOrganizationRole(Role.Admin).WithName("ChangeMemberRole");
 
-        members.MapDelete("/{userId:guid}", RemoveMemberAsync).WithName("RemoveMember");
+        members.MapDelete("/{userId:guid}", RemoveMemberAsync).RequireOrganizationRole(Role.Admin).WithName("RemoveMember");
 
         return app;
     }
