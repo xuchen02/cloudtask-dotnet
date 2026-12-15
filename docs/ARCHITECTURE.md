@@ -113,7 +113,11 @@ setting a different one later throws.
 - Authorization fallback policy: every endpoint requires an authenticated user unless marked `AllowAnonymous` (register, login, refresh, health). Anonymous calls to unknown routes therefore get 401, not 404.
 - `JwtOptions` are validated at startup (`ValidateOnStart`): a missing or short key stops the API.
 - Authorization: per-organization role from `Membership`, expressed as named policies (`RequireViewer`, `RequireMember`, `RequireAdmin`, `RequireOwner`).
-- Rate limiting on `/auth/*` with the built-in ASP.NET Core rate limiter.
+- Rate limiting on `/auth/*` with the built-in ASP.NET Core rate limiter (#23): fixed window per client IP, 429 + `Retry-After`. It runs before authentication, so rejected floods cost no token validation or database work. **Known limits:**
+  - Counters are in memory, so each instance limits on its own. With N replicas the effective limit is up to N times higher. A shared store such as Redis is not worth it at this scale; FinCloud, the fourth project, uses one.
+  - `X-Forwarded-For` is deliberately not trusted, because a client could send a new value per request and never be limited. Behind the Azure ingress every client would then share the proxy's IP. Deployment (M7) must enable forwarded headers restricted to the ingress's known addresses.
+  - Per-IP limits slow guessing from one address, not a distributed attack. Per-account throttling and lockout are out of scope for v1.
+- Hardening headers on every response (set in `OnStarting`, so errors get them too), HSTS outside Development, no `Server` header, 64 KB request body limit (Kestrel → 413). Details in API.md.
 
 ## Cross-cutting concerns
 

@@ -4,6 +4,7 @@ using CloudTask.Api.Auth;
 using CloudTask.Api.Endpoints;
 using CloudTask.Api.Errors;
 using CloudTask.Api.Health;
+using CloudTask.Api.Security;
 using CloudTask.Application;
 using CloudTask.Infrastructure;
 using CloudTask.Infrastructure.Persistence;
@@ -20,6 +21,15 @@ var connectionString = builder.Configuration.GetConnectionString("CloudTask")
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddCloudTaskAuthentication(builder.Configuration);
+
+// Abuse limits (#23): per-IP rate limit on /auth, small request bodies, no Server header.
+builder.Services.AddAuthRateLimiting(builder.Configuration);
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = RequestLimits.MaxBodyBytes;
+});
+builder.Services.AddHsts(hsts => hsts.MaxAge = TimeSpan.FromDays(365));
 
 // JSON contract: camelCase (default) and enums as strings (docs/API.md). Unknown properties are
 // rejected (400): a typo such as "titel" in a PATCH would otherwise change nothing and still
@@ -41,11 +51,22 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// First, so every response gets the headers, including errors written further down.
+app.UseSecurityHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    // Only sent over HTTPS. TLS ends at the ingress in Azure (M7), which also refuses plain HTTP.
+    app.UseHsts();
+}
+
 // Unhandled exceptions: logged, then answered with Problem Details (no stack trace).
 app.UseExceptionHandler();
 
 // Empty error responses (404, 405...) also get a Problem Details body.
 app.UseStatusCodePages();
+
+// Before authentication: rejected /auth floods cost no token validation or database work.
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

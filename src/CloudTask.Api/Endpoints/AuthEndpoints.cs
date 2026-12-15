@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using CloudTask.Api.Auth;
+using CloudTask.Api.Security;
 using CloudTask.Application.Auth;
 using CloudTask.Application.Users;
 
@@ -12,7 +13,8 @@ internal static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var auth = app.MapGroup("/api/v1/auth").WithTags("Auth");
+        // Anonymous and password-handling: rate limited per client IP (NFR-1, #23).
+        var auth = app.MapGroup("/api/v1/auth").WithTags("Auth").RequireRateLimiting(AuthRateLimiting.Policy);
 
         auth.MapPost("/register", RegisterAsync)
             .Validate<RegisterUserRequest>()
