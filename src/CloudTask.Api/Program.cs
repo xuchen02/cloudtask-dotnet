@@ -21,9 +21,14 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddCloudTaskAuthentication(builder.Configuration);
 
-// JSON contract: camelCase (default) and enums as strings (docs/API.md).
+// JSON contract: camelCase (default) and enums as strings (docs/API.md). Unknown properties are
+// rejected (400): a typo such as "titel" in a PATCH would otherwise change nothing and still
+// return 200, and extra fields such as "isAdmin" are refused instead of silently dropped.
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+});
 
 // Errors are returned as RFC 9457 Problem Details (application/problem+json).
 // Business errors map to 400/409; everything else becomes a generic 500.

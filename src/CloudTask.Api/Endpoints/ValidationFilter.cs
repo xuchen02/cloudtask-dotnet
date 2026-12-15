@@ -31,3 +31,18 @@ internal sealed class ValidationFilter<TRequest>(IValidator<TRequest> validator)
         return TypedResults.ValidationProblem(errors);
     }
 }
+
+/// <summary>Marks an endpoint whose <see cref="RequestType"/> argument is validated (checked by a test over all endpoints).</summary>
+public sealed record ValidatedRequestMetadata(Type RequestType);
+
+internal static class ValidationEndpointExtensions
+{
+    /// <summary>
+    /// Validates the <typeparamref name="TRequest"/> argument. Added per endpoint (not per group) so
+    /// it runs after the group filters: tenant resolution (404) and role checks come first.
+    /// </summary>
+    public static RouteHandlerBuilder Validate<TRequest>(this RouteHandlerBuilder builder) =>
+        builder
+            .AddEndpointFilter<ValidationFilter<TRequest>>()
+            .WithMetadata(new ValidatedRequestMetadata(typeof(TRequest)));
+}

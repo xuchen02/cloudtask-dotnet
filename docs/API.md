@@ -198,6 +198,22 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
 
 `GET /health/live` · `GET /health/ready`
 
+## Request rules (#18)
+
+- Bodies are JSON (`application/json`). Another content type → **415** for authenticated callers.
+  - An anonymous non-JSON request gets **401** instead. ASP.NET answers a content-type mismatch through an internal endpoint, and the fail-closed authorization fallback protects that endpoint too. This is an accepted trade-off, so no endpoint can ever be anonymous by omission.
+- **Unknown properties are rejected (400).** A typo such as `"titel"` in a `PATCH` would otherwise change nothing and still answer 200, and extra fields such as `"isAdmin"` are refused, not silently dropped.
+- Truncated JSON, wrong types, a missing body and unparsable query values → **400**.
+- Every error body is Problem Details (`application/problem+json`, RFC 9457) with a `traceId` that matches the server logs. Messages never include exception or parser internals.
+- Validation failures → **400** with `errors` keyed by camelCase field name:
+
+  ```json
+  { "title": "One or more validation errors occurred.", "status": 400,
+    "errors": { "email": ["'Email' is not a valid email address."] }, "traceId": "00-…" }
+  ```
+
+- Every request object an endpoint accepts has a FluentValidation validator, run by `.Validate<T>()` after tenant resolution and role checks. A test walks all mapped endpoints and fails if one is missing.
+
 ## Status codes used
 
 200, 201 (+ `Location`), 204, 400 validation or malformed header, 401 unauthenticated, 403 insufficient role

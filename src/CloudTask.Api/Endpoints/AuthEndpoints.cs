@@ -15,23 +15,23 @@ internal static class AuthEndpoints
         var auth = app.MapGroup("/api/v1/auth").WithTags("Auth");
 
         auth.MapPost("/register", RegisterAsync)
-            .AddEndpointFilter<ValidationFilter<RegisterUserRequest>>()
+            .Validate<RegisterUserRequest>()
             .AllowAnonymous()
             .WithName("Register");
 
         auth.MapPost("/login", LoginAsync)
-            .AddEndpointFilter<ValidationFilter<LoginRequest>>()
+            .Validate<LoginRequest>()
             .AllowAnonymous()
             .WithName("Login");
 
         auth.MapPost("/refresh", RefreshAsync)
-            .AddEndpointFilter<ValidationFilter<RefreshRequest>>()
+            .Validate<RefreshRequest>()
             .AllowAnonymous()
             .WithName("Refresh");
 
         // Requires a valid access token (fallback policy), so only the owner can end their session.
         auth.MapPost("/logout", LogoutAsync)
-            .AddEndpointFilter<ValidationFilter<LogoutRequest>>()
+            .Validate<LogoutRequest>()
             .WithName("Logout");
 
         app.MapGet("/api/v1/users/me", GetCurrentUserAsync)
