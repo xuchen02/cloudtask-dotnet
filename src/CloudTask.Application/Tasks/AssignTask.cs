@@ -50,7 +50,7 @@ public sealed class AssignTaskHandler(IAppDbContext db, ITenantContext tenant, T
             task.Unassign(tenant.UserId, now);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return TaskResponse.From(task);
+        await TaskRules.SaveAsync(db, cancellationToken);
+        return TaskRules.Respond(db, task);
     }
 }

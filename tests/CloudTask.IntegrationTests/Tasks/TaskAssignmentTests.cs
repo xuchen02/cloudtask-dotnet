@@ -107,7 +107,7 @@ public sealed class TaskAssignmentTests(PostgresDatabaseFixture database) : IAsy
     {
         var max = await UserIdAsync("max@example.com");
         var cancelled = await CreateTaskAsync("Dropped");
-        await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Patch, $"{Org}/tasks/{cancelled}", _member, new { status = "Cancelled" });
+        await _api.PatchTaskAsync(HttpStatusCode.OK, $"{Org}/tasks/{cancelled}", _member, new { status = "Cancelled" });
         await AssignAsync(HttpStatusCode.BadRequest, cancelled, _member, new { userId = max });
 
         var frozen = await CreateTaskAsync("Frozen");

@@ -186,7 +186,7 @@ public sealed class TaskEndpointTests(PostgresDatabaseFixture database) : IAsync
         var viaGlobex = $"/api/v1/organizations/{globex}";
 
         await _api.ExpectAsync(HttpStatusCode.NotFound, HttpMethod.Get, $"{viaGlobex}/tasks/{id}", gus);
-        await _api.ExpectAsync(HttpStatusCode.NotFound, HttpMethod.Patch, $"{viaGlobex}/tasks/{id}", gus, new { title = "Stolen" });
+        await _api.PatchTaskAsync(HttpStatusCode.NotFound, $"{viaGlobex}/tasks/{id}", gus, new { title = "Stolen" });
         await _api.ExpectAsync(HttpStatusCode.NotFound, HttpMethod.Delete, $"{viaGlobex}/tasks/{id}", gus);
         await _api.ExpectAsync(HttpStatusCode.NotFound, HttpMethod.Post, $"{viaGlobex}/projects/{_website}/tasks", gus, new { title = "Planted" });
         await _api.ExpectAsync(HttpStatusCode.NotFound, HttpMethod.Get, $"{Org}/tasks/{id}", gus);
@@ -205,7 +205,7 @@ public sealed class TaskEndpointTests(PostgresDatabaseFixture database) : IAsync
         page.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("title").GetString()!);
 
     private Task<JsonElement> PatchAsync(HttpStatusCode expected, Guid taskId, string token, object body) =>
-        _api.ExpectAsync(expected, HttpMethod.Patch, $"{Org}/tasks/{taskId}", token, body);
+        _api.PatchTaskAsync(expected, $"{Org}/tasks/{taskId}", token, body);
 
     private async Task<Guid> CreateProjectAsync(string name) =>
         (await _api.ExpectAsync(HttpStatusCode.Created, HttpMethod.Post, $"{Org}/projects", _member, new { name })).GetProperty("id").GetGuid();

@@ -124,11 +124,13 @@ public sealed class ListTasksHandler(IAppDbContext db, ITenantContext tenant)
         }
 
         return await TaskSort.Apply(tasks, sortKeys)
-            .Select(t => new TaskResponse(
-                t.Id, t.ProjectId, t.Title, t.Description, t.Status, t.Priority, t.AssigneeId, t.DueDate, t.CreatedAt, t.UpdatedAt))
-            .ToPagedAsync(query.Page, query.PageSize, cancellationToken);
+            .Select(t => new TaskRow(t, EF.Property<uint>(t, TaskVersion.PropertyName)))
+            .ToPagedAsync(query.Page, query.PageSize, row => TaskResponse.From(row.Task, row.Version), cancellationToken);
     }
 }
+
+/// <summary>A task and its version (xmin) as read by SQL; turned into a response after paging.</summary>
+internal sealed record TaskRow(TaskItem Task, uint Version);
 
 /// <summary>
 /// The <c>sort</c> parameter: e.g. <c>dueDate,-priority</c>. Only known fields are accepted, so a

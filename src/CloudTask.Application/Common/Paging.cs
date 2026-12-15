@@ -34,6 +34,18 @@ public static class Paging
         return new PagedResponse<T>(items, pageNumber, size, total);
     }
 
+    /// <summary>
+    /// Pages <paramref name="orderedQuery"/> in SQL, then maps each item in memory: for responses
+    /// that need values SQL cannot format (such as a culture-invariant version string).
+    /// </summary>
+    public static async Task<PagedResponse<TResult>> ToPagedAsync<T, TResult>(
+        this IQueryable<T> orderedQuery, int? page, int? pageSize, Func<T, TResult> map, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var paged = await orderedQuery.ToPagedAsync(page, pageSize, cancellationToken);
+        return new PagedResponse<TResult>([.. paged.Items.Select(map)], paged.Page, paged.PageSize, paged.TotalCount);
+    }
+
     /// <summary>Shared rules for <c>page</c> / <c>pageSize</c> query parameters.</summary>
     public static void AddPagingRules<T>(this AbstractValidator<T> validator, Func<T, int?> page, Func<T, int?> pageSize)
     {

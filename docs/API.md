@@ -137,10 +137,24 @@ Paged response:
 Concurrency: `version` is returned with each task and must be sent back on `PATCH`
 (as `If-Match` header); a stale version returns **409 Conflict**.
 
+**Implemented (#19).**
+
+- Every task response carries `version`, a string holding PostgreSQL's `xmin` for the row. Single-task responses (create, get, `PATCH`, assign) also send it as the `ETag` header (`"123456"`). The version changes whenever the task changes.
+- `PATCH .../tasks/{taskId}` requires `If-Match`, either the `ETag` value or the bare version:
+  - missing → **428 Precondition Required**
+  - malformed, `*` or a weak tag → **400**
+  - not the current version → **409**, with the task unchanged; reload and retry
+  - The check applies even when the body would change nothing.
+- **Two layers:**
+  - The version in `If-Match` is compared with the one just read.
+  - The `UPDATE` itself runs as `WHERE xmin = <version read>`. If another request writes the row between our read and our write, the update matches no row, and the client gets the same **409** instead of overwriting.
+  - Assignment and delete do not take `If-Match`, but a concurrent write during them is also a **409**, never a 500.
+- 409 (not 412 Precondition Failed) is kept for a stale version, as this contract specified from the start (REQUIREMENTS NFR-5); 428 covers the missing header.
+
 **Implemented (#14).**
 
 - `POST .../projects/{projectId}/tasks` `{ title, description?, priority?, dueDate? }` → **201**. Starts as `Todo`; priority defaults to `Medium`. Title 1–200, description ≤ 4000, `dueDate` as `yyyy-MM-dd`.
-- Response: `{ id, projectId, title, description, status, priority, assigneeId, dueDate, createdAt, updatedAt }`.
+- Response: `{ id, projectId, title, description, status, priority, assigneeId, dueDate, createdAt, updatedAt, version }`.
 - `PATCH .../tasks/{taskId}` is a **partial update**:
   - Only the fields present in the body change. `description: null` and `dueDate: null` clear those fields; a field left out keeps its value.
   - `status` follows the lifecycle in REQUIREMENTS FR-7. An invalid move returns **400**, and the error detail lists the allowed targets.
@@ -163,7 +177,6 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
 - `PUT .../tasks/{taskId}/assignee` `{ "userId": "…" }` assigns and `{ "userId": null }` unassigns (Member+) → **200** with the task. The field is required (**400** if missing).
   - The assignee must be a member of the organization (FR-8). Otherwise **400**, with the same message for an unknown user id, so the endpoint does not reveal who exists in other organizations. Viewers can be assignees but cannot assign.
   - Re-assigning the same user, or unassigning an unassigned task, changes nothing and writes no activity. Cancelled tasks → **400**; archived projects → **409**.
-- Coming next: `version` / `If-Match` (#19).
 
 ## Activity
 
@@ -187,6 +200,6 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
 
 ## Status codes used
 
-200, 201 (+ `Location`), 204, 400 validation, 401 unauthenticated, 403 insufficient role
+200, 201 (+ `Location`), 204, 400 validation or malformed header, 401 unauthenticated, 403 insufficient role
 inside own org, 404 not found / other tenant, 409 conflict (duplicate email, slug, stale version),
-429 rate limited, 500 unexpected (no internal details).
+428 missing `If-Match`, 429 rate limited, 500 unexpected (no internal details).

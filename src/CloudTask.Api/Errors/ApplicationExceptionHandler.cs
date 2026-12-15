@@ -22,6 +22,8 @@ internal sealed class ApplicationExceptionHandler(IProblemDetailsService problem
             NotFoundException => (StatusCodes.Status404NotFound, "The resource was not found."),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Your role does not allow this action."),
             ConflictException => (StatusCodes.Status409Conflict, "The request conflicts with the current state."),
+            BadRequestException => (StatusCodes.Status400BadRequest, "The request is invalid."),
+            PreconditionRequiredException => (StatusCodes.Status428PreconditionRequired, "A precondition header is required."),
             _ => (0, string.Empty),
         };
 

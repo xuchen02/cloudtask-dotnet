@@ -21,11 +21,12 @@ public sealed record TaskResponse(
     Guid? AssigneeId,
     DateOnly? DueDate,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string Version)
 {
-    public static TaskResponse From(TaskItem task) => new(
+    public static TaskResponse From(TaskItem task, uint version) => new(
         task.Id, task.ProjectId, task.Title, task.Description, task.Status, task.Priority,
-        task.AssigneeId, task.DueDate, task.CreatedAt, task.UpdatedAt);
+        task.AssigneeId, task.DueDate, task.CreatedAt, task.UpdatedAt, TaskVersion.Format(version));
 }
 
 public sealed record CreateTaskRequest(string Title, string? Description, TaskPriority? Priority, DateOnly? DueDate);
@@ -86,7 +87,7 @@ public sealed class CreateTaskHandler(IAppDbContext db, ITenantContext tenant, T
         db.Tasks.Add(task);
         await db.SaveChangesAsync(cancellationToken);
 
-        return TaskResponse.From(task);
+        return TaskRules.Respond(db, task); // the version is read back from the INSERT
     }
 }
 
@@ -95,19 +96,22 @@ public sealed class GetTaskHandler(IAppDbContext db, ITenantContext tenant)
     public async Task<TaskResponse> HandleAsync(Guid taskId, CancellationToken cancellationToken)
     {
         tenant.EnsureResolved();
-        return TaskResponse.From(await TaskRules.FindAsync(db.Tasks.AsNoTracking(), taskId, cancellationToken));
+        // Tracked (not AsNoTracking) so the version shadow property is materialized.
+        return TaskRules.Respond(db, await TaskRules.FindAsync(db.Tasks, taskId, cancellationToken));
     }
 }
 
 public sealed class UpdateTaskHandler(IAppDbContext db, ITenantContext tenant, TimeProvider clock)
 {
-    public async Task<TaskResponse> HandleAsync(Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
+    /// <param name="ifMatch">The <c>If-Match</c> header: the version the client last saw (required).</param>
+    public async Task<TaskResponse> HandleAsync(Guid taskId, UpdateTaskRequest request, string? ifMatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         tenant.EnsureRoleAtLeast(Role.Member);
 
         var task = await TaskRules.FindAsync(db.Tasks, taskId, cancellationToken);
         await TaskRules.EnsureProjectIsActiveAsync(db, task, cancellationToken);
+        TaskRules.EnsureVersionMatches(db, task, ifMatch);
         var now = clock.GetUtcNow();
 
         // Details first, then status: a request that edits a task and cancels it in one go must
@@ -128,8 +132,8 @@ public sealed class UpdateTaskHandler(IAppDbContext db, ITenantContext tenant, T
             task.ChangeStatus(request.Status.Value, tenant.UserId, now);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return TaskResponse.From(task);
+        await TaskRules.SaveAsync(db, cancellationToken);
+        return TaskRules.Respond(db, task);
     }
 }
 
@@ -145,7 +149,7 @@ public sealed class DeleteTaskHandler(IAppDbContext db, ITenantContext tenant, T
 
         task.RecordDeletion(tenant.UserId, clock.GetUtcNow());
         db.Tasks.Remove(task);
-        await db.SaveChangesAsync(cancellationToken);
+        await TaskRules.SaveAsync(db, cancellationToken);
     }
 }
 
@@ -163,6 +167,49 @@ internal static class TaskRules
         if (archived)
         {
             throw new ConflictException("The task's project is archived and cannot be modified.");
+        }
+    }
+
+    public static TaskResponse Respond(IAppDbContext db, TaskItem task) =>
+        TaskResponse.From(task, db.Entry(task).Property<uint>(TaskVersion.PropertyName).CurrentValue);
+
+    /// <summary>
+    /// First check of optimistic concurrency: the version the client saw must be the one we just
+    /// loaded. The second check is automatic: the version is a concurrency token, so EF issues
+    /// <c>UPDATE … WHERE xmin = &lt;loaded version&gt;</c>, which fails if another request wrote the
+    /// row after our read (see <see cref="SaveAsync"/>).
+    /// </summary>
+    public static void EnsureVersionMatches(IAppDbContext db, TaskItem task, string? ifMatch)
+    {
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            throw new PreconditionRequiredException(
+                "Send the If-Match header with the task's current version (from its ETag or \"version\").");
+        }
+
+        if (!TaskVersion.TryParseIfMatch(ifMatch, out var expected))
+        {
+            throw new BadRequestException("If-Match must be a task version such as \"123456\".");
+        }
+
+        var version = db.Entry(task).Property<uint>(TaskVersion.PropertyName);
+        if (version.CurrentValue != expected)
+        {
+            throw new ConflictException(
+                $"The task was changed by someone else. Reload it (current version {TaskVersion.Format(version.CurrentValue)}) and try again.");
+        }
+    }
+
+    /// <summary>A concurrent change between our read and our write: answered like a stale version (409).</summary>
+    public static async Task SaveAsync(IAppDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConflictException("The task was changed or deleted by someone else. Reload it and try again.", exception);
         }
     }
 

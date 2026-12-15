@@ -165,7 +165,7 @@ public sealed class TaskListTests(PostgresDatabaseFixture database) : IAsyncLife
 
         foreach (var status in statuses)
         {
-            await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Patch, $"{Org}/tasks/{task}", _max, new { status });
+            await _api.PatchTaskAsync(HttpStatusCode.OK, $"{Org}/tasks/{task}", _max, new { status });
         }
     }
 
