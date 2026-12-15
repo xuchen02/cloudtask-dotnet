@@ -96,7 +96,12 @@ setting a different one later throws.
 3. Writes — `SaveChangesAsync` throws `TenantIsolationException` for any added, modified or deleted tenant-owned entity whose current or original `OrganizationId` is not the current tenant. New entities get their organization from the domain (`Project.Create(organizationId, …)`, `TaskItem.Create(project, …)`); the context checks it instead of overwriting it, because silently "fixing" a wrong organization would hide a bug (ADR-011).
 4. Fail closed — with no resolved tenant, filters match no rows and tenant writes are refused. Users and organizations are not tenant-owned and stay visible (sign-in and tenant resolution need them).
 5. Cross-entity checks — assignee must be a member of the same org; project must belong to the same org (domain + composite foreign keys, ADR-010).
-6. Tests — integration tests seed two organizations and attempt cross-tenant reads, writes, moves, deletes and bulk operations against real PostgreSQL; endpoint-level cross-tenant tests are added with each endpoint.
+6. Tests — at the data layer, integration tests seed two organizations and attempt cross-tenant reads, writes, moves, deletes and bulk operations against real PostgreSQL. At the HTTP layer, `CrossTenantAccessTests` (#24) is driven by the real endpoint list. Globex's Owner attacks Acme through **every** organization endpoint in three ways:
+   - as an outsider in Acme's routes
+   - by smuggling Acme ids through Globex's own routes
+   - through foreign ids in filters and bodies
+
+   Each attempt must be 404 and indistinguishable from an id that does not exist, so the API is no existence oracle. A row-version (`xmin`) snapshot of all Acme rows must be unchanged afterwards. A new endpoint fails the suite until it is attacked there too.
 
 **Deliberate bypass:** only `IgnoreQueryFilters([TenantFilters.Name])`, always narrowed to the caller's own memberships: `TenantResolver` (find the membership for the requested organization before the tenant is known) and `ListMyOrganizationsHandler` (list the organizations the caller belongs to). Every new use must be justified in review.
 
