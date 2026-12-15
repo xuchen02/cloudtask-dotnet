@@ -137,7 +137,7 @@ public sealed partial class CrossTenantAccessTests(PostgresDatabaseFixture datab
         }
 
         Assert.Empty(failures);
-        Assert.Equal(11, smuggling.Count);
+        Assert.Equal(12, smuggling.Count);
         Assert.Equal(before, await SnapshotAsync(_acme));
     }
 
