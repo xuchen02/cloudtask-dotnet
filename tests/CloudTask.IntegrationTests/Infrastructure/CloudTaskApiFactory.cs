@@ -19,6 +19,10 @@ public class CloudTaskApiFactory(string connectionString) : WebApplicationFactor
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:CloudTask", connectionString);
         builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
+
+        // Every in-memory request comes from the same (absent) IP and suites sign up many users,
+        // so the /auth limit is raised here; RateLimitingTests set their own small limit.
+        builder.UseSetting("RateLimiting:Auth:PermitLimit", "100000");
     }
 }
 

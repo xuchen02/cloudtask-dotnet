@@ -224,8 +224,28 @@ Concurrency: `version` is returned with each task and must be sent back on `PATC
 
 - Every request object an endpoint accepts has a FluentValidation validator, run by `.Validate<T>()` after tenant resolution and role checks. A test walks all mapped endpoints and fails if one is missing.
 
+## Abuse limits and response headers (#23)
+
+- **Rate limit on `/auth/*`** (register, login, refresh, logout): 10 requests per client IP per 60-second window, shared by the four endpoints. Configurable via `RateLimiting:Auth:PermitLimit` / `WindowSeconds`; invalid values stop the API at startup. Over the limit:
+  - **429** Problem Details with a `traceId`
+  - `Retry-After` header, in seconds
+  - other endpoints are not affected
+- **Request bodies are limited to 64 KB → 413** Problem Details. The largest valid body, a task with a 4000-character description, is far smaller.
+- Every response carries these headers, error responses included:
+
+  | Header | Value | Why |
+  |--------|-------|-----|
+  | `X-Content-Type-Options` | `nosniff` | browsers must not guess a type other than the declared JSON |
+  | `X-Frame-Options` / CSP `frame-ancestors` | `DENY` / `'none'` | the API cannot be framed (clickjacking) |
+  | `Content-Security-Policy` | `default-src 'none'` | a response rendered by mistake can load nothing |
+  | `Referrer-Policy` | `no-referrer` | URLs with ids do not leak to other sites |
+  | `Cache-Control` | `no-store` | tokens and tenant data are never cached by browsers or proxies |
+  | `Strict-Transport-Security` | `max-age=31536000` | HTTPS only, outside Development, sent on HTTPS responses only |
+
+- There is no `Server` header, so the API doesn't advertise its server software.
+
 ## Status codes used
 
 200, 201 (+ `Location`), 204, 400 validation or malformed header, 401 unauthenticated, 403 insufficient role
 inside own org, 404 not found / other tenant, 409 conflict (duplicate email, slug, stale version),
-428 missing `If-Match`, 429 rate limited, 500 unexpected (no internal details).
+413 body over 64 KB, 415 not JSON, 428 missing `If-Match`, 429 rate limited (`/auth`), 500 unexpected (no internal details).
