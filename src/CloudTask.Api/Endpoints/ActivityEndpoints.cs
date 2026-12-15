@@ -12,17 +12,17 @@ internal static class ActivityEndpoints
     public static RouteGroupBuilder MapActivityEndpoints(this RouteGroupBuilder organization)
     {
         organization.MapGet("/activity", ListAsync)
-            .AddEndpointFilter<ValidationFilter<ListActivityQuery>>()
+            .Validate<ListActivityQuery>()
             .WithTags("Activity")
             .WithName("ListActivity");
 
         organization.MapGet("/projects/{projectId:guid}/activity", ProjectAsync)
-            .AddEndpointFilter<ValidationFilter<EntityActivityQuery>>()
+            .Validate<EntityActivityQuery>()
             .WithTags("Activity")
             .WithName("ListProjectActivity");
 
         organization.MapGet("/tasks/{taskId:guid}/activity", TaskAsync)
-            .AddEndpointFilter<ValidationFilter<EntityActivityQuery>>()
+            .Validate<EntityActivityQuery>()
             .WithTags("Activity")
             .WithName("ListTaskActivity");
 

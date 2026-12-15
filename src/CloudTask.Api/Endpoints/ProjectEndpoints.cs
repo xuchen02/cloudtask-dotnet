@@ -13,17 +13,17 @@ internal static class ProjectEndpoints
         var projects = organization.MapGroup("/projects").WithTags("Projects");
 
         projects.MapGet("/", ListAsync)
-            .AddEndpointFilter<ValidationFilter<ListProjectsQuery>>()
+            .Validate<ListProjectsQuery>()
             .WithName("ListProjects");
 
         projects.MapPost("/", CreateAsync)
-            .AddEndpointFilter<ValidationFilter<ProjectDetailsRequest>>()
+            .Validate<ProjectDetailsRequest>()
             .WithName("CreateProject");
 
         projects.MapGet("/{projectId:guid}", GetAsync).WithName("GetProject");
 
         projects.MapPatch("/{projectId:guid}", UpdateAsync)
-            .AddEndpointFilter<ValidationFilter<ProjectDetailsRequest>>()
+            .Validate<ProjectDetailsRequest>()
             .WithName("UpdateProject");
 
         projects.MapPost("/{projectId:guid}/archive", ArchiveAsync).WithName("ArchiveProject");

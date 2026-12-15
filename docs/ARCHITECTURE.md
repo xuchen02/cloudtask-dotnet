@@ -120,7 +120,7 @@ setting a different one later throws.
 
 | Concern | Approach |
 |---------|----------|
-| Validation | FluentValidation (Apache-2.0) validators in Application, run by an endpoint filter → 400 Problem Details |
+| Validation | FluentValidation (Apache-2.0) validators in Application, run per endpoint by `.Validate<T>()` (after tenant and role checks) → 400 Problem Details; unknown JSON properties rejected; coverage enforced by a test over all endpoints |
 | Errors | `IExceptionHandler` + `AddProblemDetails()`; domain exceptions mapped to 400/404/409; no stack traces in responses |
 | Logging | Built-in `ILogger` with JSON console formatter, scopes for `TraceId`, `UserId`, `OrganizationId`. No passwords/tokens in logs |
 | Health | `/health/live` (process up) and `/health/ready` (PostgreSQL reachable) |

@@ -15,7 +15,7 @@ internal static class OrganizationEndpoints
         var organizations = app.MapGroup("/api/v1/organizations").WithTags("Organizations");
 
         organizations.MapPost("/", CreateAsync)
-            .AddEndpointFilter<ValidationFilter<CreateOrganizationRequest>>()
+            .Validate<CreateOrganizationRequest>()
             .WithName("CreateOrganization");
 
         organizations.MapGet("/", ListMineAsync).WithName("ListMyOrganizations");
@@ -27,7 +27,7 @@ internal static class OrganizationEndpoints
         organization.MapGet("/", GetAsync).WithName("GetOrganization");
 
         organization.MapPatch("/", UpdateAsync)
-            .AddEndpointFilter<ValidationFilter<UpdateOrganizationRequest>>()
+            .Validate<UpdateOrganizationRequest>()
             .WithName("UpdateOrganization");
 
         organization.MapDelete("/", DeleteAsync).WithName("DeleteOrganization");
@@ -41,11 +41,11 @@ internal static class OrganizationEndpoints
         members.MapGet("/", ListMembersAsync).WithName("ListMembers");
 
         members.MapPost("/", AddMemberAsync)
-            .AddEndpointFilter<ValidationFilter<AddMemberRequest>>()
+            .Validate<AddMemberRequest>()
             .WithName("AddMember");
 
         members.MapPatch("/{userId:guid}", ChangeRoleAsync)
-            .AddEndpointFilter<ValidationFilter<ChangeMemberRoleRequest>>()
+            .Validate<ChangeMemberRoleRequest>()
             .WithName("ChangeMemberRole");
 
         members.MapDelete("/{userId:guid}", RemoveMemberAsync).WithName("RemoveMember");

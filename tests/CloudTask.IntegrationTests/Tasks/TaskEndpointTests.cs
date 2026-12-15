@@ -119,6 +119,17 @@ public sealed class TaskEndpointTests(PostgresDatabaseFixture database) : IAsync
     }
 
     [Fact]
+    public async Task Patch_WithAMisspelledField_Is400_InsteadOfSilentlyChangingNothing()
+    {
+        var id = await CreateTaskAsync("Write docs");
+
+        await PatchAsync(HttpStatusCode.BadRequest, id, _member, new { titel = "Typo" });
+
+        var task = await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Org}/tasks/{id}", _viewer);
+        Assert.Equal("Write docs", task.GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task Patch_CanEditAndCancelInOneRequest()
     {
         var id = await CreateTaskAsync("Old idea");

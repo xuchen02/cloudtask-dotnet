@@ -27,6 +27,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Activity history: organization feed (`entityType` filter) and per-project / per-task history, paged newest first with actor names; deleted tasks keep a readable history. New index `(organization_id, occurred_at desc)` for the feed.
 - Task list filters and sorting: `status` / `priority` (repeatable), `assigneeId` (id, `me`, `none`), `dueFrom` / `dueTo`, case-insensitive `search` in title and description, and a whitelisted multi-key `sort` with the id as final tie-breaker.
 - Optimistic concurrency for tasks: `version` in every task response and `ETag` on single-task responses; `PATCH` requires `If-Match` (428 if missing, 400 if malformed, 409 if stale), and a concurrent write between read and save is also a 409.
+- Request validation hardening: unknown JSON properties are rejected (400), every endpoint request type is validated through `.Validate<T>()` and a test enforces it across all endpoints; contract tests for malformed bodies, 415, 401 and `traceId` in Problem Details.
 
 ### Security
 

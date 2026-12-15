@@ -13,24 +13,24 @@ internal static class TaskEndpoints
     {
         // Tasks are created inside a project, but read and changed by their own id.
         organization.MapPost("/projects/{projectId:guid}/tasks", CreateAsync)
-            .AddEndpointFilter<ValidationFilter<CreateTaskRequest>>()
+            .Validate<CreateTaskRequest>()
             .WithTags("Tasks")
             .WithName("CreateTask");
 
         var tasks = organization.MapGroup("/tasks").WithTags("Tasks");
 
         tasks.MapGet("/", ListAsync)
-            .AddEndpointFilter<ValidationFilter<ListTasksQuery>>()
+            .Validate<ListTasksQuery>()
             .WithName("ListTasks");
 
         tasks.MapGet("/{taskId:guid}", GetAsync).WithName("GetTask");
 
         tasks.MapPatch("/{taskId:guid}", UpdateAsync)
-            .AddEndpointFilter<ValidationFilter<UpdateTaskRequest>>()
+            .Validate<UpdateTaskRequest>()
             .WithName("UpdateTask");
 
         tasks.MapPut("/{taskId:guid}/assignee", AssignAsync)
-            .AddEndpointFilter<ValidationFilter<AssignTaskRequest>>()
+            .Validate<AssignTaskRequest>()
             .WithName("AssignTask");
 
         tasks.MapDelete("/{taskId:guid}", DeleteAsync).WithName("DeleteTask");
