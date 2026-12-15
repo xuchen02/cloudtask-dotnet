@@ -57,6 +57,16 @@ does nothing and still answers 204.
 
 → **200** `{ id, email, displayName, createdAt }`.
 
+## Authorization (#22)
+
+Every route under `/organizations/{orgId}` requires a membership in that organization with at least the role in the "Min. role" column. The check runs before the request body is read:
+
+- not a member, or unknown organization → **404**, with an identical body in both cases
+- member with a lower role → **403**, even when the body is invalid or not JSON
+- removing a member takes effect on their next request; their access token stays valid but grants nothing there
+
+Roles are per organization: owning one organization gives no rights in another.
+
 ## Organizations and members
 
 | Method | Route | Min. role | Success |

@@ -44,7 +44,10 @@ internal static class AuthenticationSetup
 
         // Secure by default: every endpoint requires a valid token unless it opts out with AllowAnonymous().
         services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .AddOrganizationPolicies();
+        services.AddScoped<IAuthorizationHandler, OrganizationRoleHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, OrganizationAuthorizationResultHandler>();
 
         return services;
     }

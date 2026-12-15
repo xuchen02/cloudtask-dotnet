@@ -68,9 +68,8 @@ sequenceDiagram
     participant D as AppDbContext
     C->>A: PATCH /api/v1/organizations/{orgId}/tasks/{taskId} (JWT)
     A->>A: Authenticate JWT → userId
-    A->>T: Load membership(userId, orgId)
-    T-->>A: none → 404 / role → set ITenantContext
-    A->>A: Authorization policy (role ≥ Member)
+    A->>T: Authorization policy RequireMember: load membership(userId, orgId)
+    T-->>A: none → 404 / role < Member → 403 / else set ITenantContext
     A->>S: UpdateTask(taskId, request)
     S->>D: Find task (global filter: OrganizationId = tenant)
     S->>S: task.ChangeStatus() + ActivityEntry
@@ -101,7 +100,7 @@ setting a different one later throws.
 
 **Deliberate bypass:** only `IgnoreQueryFilters([TenantFilters.Name])`, always narrowed to the caller's own memberships: `TenantResolver` (find the membership for the requested organization before the tenant is known) and `ListMyOrganizationsHandler` (list the organizations the caller belongs to). Every new use must be justified in review.
 
-**HTTP wiring:** the `/organizations/{orgId}` route group carries `TenantResolutionFilter`, which calls `ITenantResolver` and answers 404 before any handler runs. Handlers then check the minimum role (`EnsureRoleAtLeast`, 403) and `RolePolicy` for member management. Because membership is checked on every request, removing a member takes effect immediately, even if their access token is still valid.
+**HTTP wiring (#22):** every `/organizations/{orgId}` endpoint carries an organization role policy (`.RequireOrganizationRole(Role.X)`; the group requires Viewer). The authorization middleware evaluates it before any filter, body binding or validation: `OrganizationRoleHandler` calls `ITenantResolver` (which also sets `ITenantContext`) and compares roles. A non-member gets 404, identical to an unknown organization, via `OrganizationAuthorizationResultHandler`; an insufficient role gets 403, even for an invalid body. Handlers keep `EnsureRoleAtLeast` as defense in depth, plus `RolePolicy` for member-management rules a minimum role cannot express. A test pins every endpoint's minimum role to the table in API.md. Because membership is checked on every request, removing a member takes effect immediately, even if their access token is still valid.
 
 **Partial updates:** PATCH bodies use `PatchField<T>` (Application/Common), a small struct with a System.Text.Json converter. A field left out of the JSON stays `IsSet = false`, while an explicit `null` is `IsSet = true` with a null value. A plain nullable property cannot tell "keep the due date" from "clear the due date".
 

@@ -1,5 +1,7 @@
+using CloudTask.Api.Auth;
 using CloudTask.Application.Common;
 using CloudTask.Application.Projects;
+using CloudTask.Domain.Organizations;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -18,15 +20,15 @@ internal static class ProjectEndpoints
 
         projects.MapPost("/", CreateAsync)
             .Validate<ProjectDetailsRequest>()
-            .WithName("CreateProject");
+            .RequireOrganizationRole(Role.Member).WithName("CreateProject");
 
         projects.MapGet("/{projectId:guid}", GetAsync).WithName("GetProject");
 
         projects.MapPatch("/{projectId:guid}", UpdateAsync)
             .Validate<ProjectDetailsRequest>()
-            .WithName("UpdateProject");
+            .RequireOrganizationRole(Role.Member).WithName("UpdateProject");
 
-        projects.MapPost("/{projectId:guid}/archive", ArchiveAsync).WithName("ArchiveProject");
+        projects.MapPost("/{projectId:guid}/archive", ArchiveAsync).RequireOrganizationRole(Role.Admin).WithName("ArchiveProject");
 
         return organization;
     }

@@ -1,5 +1,7 @@
+using CloudTask.Api.Auth;
 using CloudTask.Application.Common;
 using CloudTask.Application.Tasks;
+using CloudTask.Domain.Organizations;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,7 @@ internal static class TaskEndpoints
         organization.MapPost("/projects/{projectId:guid}/tasks", CreateAsync)
             .Validate<CreateTaskRequest>()
             .WithTags("Tasks")
-            .WithName("CreateTask");
+            .RequireOrganizationRole(Role.Member).WithName("CreateTask");
 
         var tasks = organization.MapGroup("/tasks").WithTags("Tasks");
 
@@ -27,13 +29,13 @@ internal static class TaskEndpoints
 
         tasks.MapPatch("/{taskId:guid}", UpdateAsync)
             .Validate<UpdateTaskRequest>()
-            .WithName("UpdateTask");
+            .RequireOrganizationRole(Role.Member).WithName("UpdateTask");
 
         tasks.MapPut("/{taskId:guid}/assignee", AssignAsync)
             .Validate<AssignTaskRequest>()
-            .WithName("AssignTask");
+            .RequireOrganizationRole(Role.Member).WithName("AssignTask");
 
-        tasks.MapDelete("/{taskId:guid}", DeleteAsync).WithName("DeleteTask");
+        tasks.MapDelete("/{taskId:guid}", DeleteAsync).RequireOrganizationRole(Role.Admin).WithName("DeleteTask");
 
         return organization;
     }
