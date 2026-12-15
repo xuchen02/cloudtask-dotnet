@@ -25,9 +25,14 @@ internal sealed class ApiTestClient(HttpClient client)
         return (await login.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("accessToken").GetString()!;
     }
 
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? accessToken, object? body = null)
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? accessToken, object? body = null, string? ifMatch = null)
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
         if (accessToken is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -42,12 +47,24 @@ internal sealed class ApiTestClient(HttpClient client)
     }
 
     /// <summary>Sends a request, asserts the status code and returns the JSON body (if any).</summary>
-    public async Task<JsonElement> ExpectAsync(HttpStatusCode expected, HttpMethod method, string path, string? accessToken, object? body = null)
+    public async Task<JsonElement> ExpectAsync(
+        HttpStatusCode expected, HttpMethod method, string path, string? accessToken, object? body = null, string? ifMatch = null)
     {
-        using var response = await SendAsync(method, path, accessToken, body);
+        using var response = await SendAsync(method, path, accessToken, body, ifMatch);
         var text = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(expected == response.StatusCode, $"{method} {path}: expected {(int)expected}, got {(int)response.StatusCode}. Body: {text}");
         return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    /// <summary>
+    /// PATCHes a task the way a well-behaved client does: read its current version first, then send
+    /// it as If-Match. When the caller cannot read the task (404), the PATCH goes without it.
+    /// </summary>
+    public async Task<JsonElement> PatchTaskAsync(HttpStatusCode expected, string taskPath, string? accessToken, object body)
+    {
+        using var current = await SendAsync(HttpMethod.Get, taskPath, accessToken);
+        var etag = current.IsSuccessStatusCode ? current.Headers.ETag?.Tag : null;
+        return await ExpectAsync(expected, HttpMethod.Patch, taskPath, accessToken, body, etag);
     }
 
     /// <summary>Signs up an owner and creates an organization; returns its id and the owner's token.</summary>

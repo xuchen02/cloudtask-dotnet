@@ -2,6 +2,7 @@ using CloudTask.Application.Common;
 using CloudTask.Application.Tasks;
 
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CloudTask.Api.Endpoints;
 
@@ -38,9 +39,10 @@ internal static class TaskEndpoints
     }
 
     private static async Task<Created<TaskResponse>> CreateAsync(
-        Guid orgId, Guid projectId, CreateTaskRequest request, CreateTaskHandler handler, CancellationToken cancellationToken)
+        Guid orgId, Guid projectId, CreateTaskRequest request, CreateTaskHandler handler, HttpContext httpContext, CancellationToken cancellationToken)
     {
         var task = await handler.HandleAsync(projectId, request, cancellationToken);
+        WithETag(httpContext, task);
         return TypedResults.Created($"/api/v1/organizations/{orgId}/tasks/{task.Id}", task);
     }
 
@@ -48,16 +50,30 @@ internal static class TaskEndpoints
         [AsParameters] ListTasksQuery query, ListTasksHandler handler, CancellationToken cancellationToken) =>
         TypedResults.Ok(await handler.HandleAsync(query, cancellationToken));
 
-    private static async Task<Ok<TaskResponse>> GetAsync(Guid taskId, GetTaskHandler handler, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await handler.HandleAsync(taskId, cancellationToken));
+    private static async Task<Ok<TaskResponse>> GetAsync(
+        Guid taskId, GetTaskHandler handler, HttpContext httpContext, CancellationToken cancellationToken) =>
+        TypedResults.Ok(WithETag(httpContext, await handler.HandleAsync(taskId, cancellationToken)));
 
+    /// <summary>Optimistic concurrency: the client must send the version it last saw (NFR-5).</summary>
     private static async Task<Ok<TaskResponse>> UpdateAsync(
-        Guid taskId, UpdateTaskRequest request, UpdateTaskHandler handler, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await handler.HandleAsync(taskId, request, cancellationToken));
+        Guid taskId,
+        UpdateTaskRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        UpdateTaskHandler handler,
+        HttpContext httpContext,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(WithETag(httpContext, await handler.HandleAsync(taskId, request, ifMatch, cancellationToken)));
 
     private static async Task<Ok<TaskResponse>> AssignAsync(
-        Guid taskId, AssignTaskRequest request, AssignTaskHandler handler, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await handler.HandleAsync(taskId, request, cancellationToken));
+        Guid taskId, AssignTaskRequest request, AssignTaskHandler handler, HttpContext httpContext, CancellationToken cancellationToken) =>
+        TypedResults.Ok(WithETag(httpContext, await handler.HandleAsync(taskId, request, cancellationToken)));
+
+    /// <summary>The version also goes in the standard ETag header, ready to be sent back as If-Match.</summary>
+    private static TaskResponse WithETag(HttpContext httpContext, TaskResponse task)
+    {
+        httpContext.Response.Headers.ETag = TaskVersion.ToETag(task.Version);
+        return task;
+    }
 
     private static async Task<NoContent> DeleteAsync(Guid taskId, DeleteTaskHandler handler, CancellationToken cancellationToken)
     {

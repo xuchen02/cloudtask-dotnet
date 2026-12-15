@@ -1,3 +1,4 @@
+using CloudTask.Application.Tasks;
 using CloudTask.Domain.Organizations;
 using CloudTask.Domain.Projects;
 using CloudTask.Domain.Tasks;
@@ -9,9 +10,6 @@ namespace CloudTask.Infrastructure.Persistence.Configurations;
 
 internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
 {
-    /// <summary>Name of the shadow concurrency token mapped to PostgreSQL's <c>xmin</c> system column.</summary>
-    public const string VersionProperty = "Version";
-
     public void Configure(EntityTypeBuilder<TaskItem> builder)
     {
         builder.ToTable("tasks");
@@ -25,7 +23,8 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
 
         // Optimistic concurrency: xmin changes on every update, so a stale write fails
         // with DbUpdateConcurrencyException instead of silently overwriting someone else's change.
-        builder.Property<uint>(VersionProperty).IsRowVersion();
+        // The name lives in Application (TaskVersion), which reads it to return versions to clients.
+        builder.Property<uint>(TaskVersion.PropertyName).IsRowVersion();
 
         // The task's project must belong to the same organization.
         builder.HasOne<Project>()

@@ -50,8 +50,8 @@ public sealed class ActivityEndpointTests(PostgresDatabaseFixture database) : IA
     public async Task TaskHistory_IsNewestFirst_WithActorAndOldAndNewValues()
     {
         var task = await CreateTaskAsync("Write docs");
-        await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Patch, $"{Org}/tasks/{task}", _admin, new { priority = "High" });
-        await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Patch, $"{Org}/tasks/{task}", _member, new { status = "InProgress" });
+        await _api.PatchTaskAsync(HttpStatusCode.OK, $"{Org}/tasks/{task}", _admin, new { priority = "High" });
+        await _api.PatchTaskAsync(HttpStatusCode.OK, $"{Org}/tasks/{task}", _member, new { status = "InProgress" });
 
         var history = await _api.ExpectAsync(HttpStatusCode.OK, HttpMethod.Get, $"{Org}/tasks/{task}/activity", _viewer);
         var items = history.GetProperty("items").EnumerateArray().ToList();

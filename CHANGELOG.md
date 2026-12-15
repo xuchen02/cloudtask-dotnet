@@ -26,6 +26,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Task assignment: `PUT .../tasks/{taskId}/assignee` with `{ userId }` or `{ userId: null }`; only members of the same organization (400 otherwise, identical for unknown users), recorded as Assigned/Unassigned activity.
 - Activity history: organization feed (`entityType` filter) and per-project / per-task history, paged newest first with actor names; deleted tasks keep a readable history. New index `(organization_id, occurred_at desc)` for the feed.
 - Task list filters and sorting: `status` / `priority` (repeatable), `assigneeId` (id, `me`, `none`), `dueFrom` / `dueTo`, case-insensitive `search` in title and description, and a whitelisted multi-key `sort` with the id as final tie-breaker.
+- Optimistic concurrency for tasks: `version` in every task response and `ETag` on single-task responses; `PATCH` requires `If-Match` (428 if missing, 400 if malformed, 409 if stale), and a concurrent write between read and save is also a 409.
 
 ### Security
 
