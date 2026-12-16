@@ -1,0 +1,97 @@
+name: Deploy to Azure
+
+# Deploys a released version to Azure Container Apps (#30, ADR-018).
+# - By hand: Actions > Deploy to Azure > Run workflow, with a version such as 1.2.0. This is also
+#   how to roll back: deploy the previous version (migrations are forward-only, see ADR-018).
+# - After a stable release, when the repository variable AZURE_DEPLOY_ENABLED is "true"
+#   (release.yml calls this workflow).
+# GitHub signs in to Azure with OIDC: no Azure password or key is stored in GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to deploy (e.g. 1.2.0)
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One deployment at a time; a second one waits instead of interrupting a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The Azure identity only trusts jobs in this GitHub environment (infrastructure/main.bicep),
+    # which can also require a manual approval before the job starts.
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write   # request the OIDC token that Azure exchanges for an access token
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check configuration
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: |
+          missing=""
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing variables in the production environment:$missing (infrastructure/README.md, 'Deploying')."
+            exit 1
+          fi
+          # Accept "v1.2.0" as well as "1.2.0".
+          echo "VERSION=${INPUT_VERSION#v}" >> "$GITHUB_ENV"
+
+      # Only images built by this repository's release workflow are deployed (ADR-015).
+      - name: Verify image provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for image in cloudtask-api cloudtask-migrator; do
+            gh attestation verify "oci://ghcr.io/${{ github.repository_owner }}/${image}:${VERSION}" \
+              --repo "${{ github.repository }}" --signer-workflow "${{ github.repository }}/.github/workflows/release.yml"
+          done
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Migrate, deploy and check
+        id: deploy
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          bash scripts/deploy-azure.sh
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### Deploy ${VERSION}: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "${{ steps.deploy.outputs.url }}" ] && echo "${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY" || true
