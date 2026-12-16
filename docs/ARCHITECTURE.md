@@ -32,6 +32,7 @@ Tests:
 | Project | Covers |
 |---------|--------|
 | `CloudTask.UnitTests` | Domain rules and request validators (fast, no DB): every rule at its exact boundary (lengths, dates, page sizes), the no-ops that must not write history, the full status and role matrices (#25) |
+| Coverage | coverlet.MTP + ReportGenerator in CI (ADR-013); build fails below 95% line / 90% branch. Not covered on purpose: standard exception constructors required by CA1032, the design-time DbContext factory used only by `dotnet ef`, and defensive throws behind validation (an unknown sort field in `ListTasksHandler`). |
 | `CloudTask.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory` + real PostgreSQL via Testcontainers |
 
 ### Planned repository layout

@@ -86,3 +86,19 @@ Status: **Proposed** until approved, then **Accepted**.
   - Time comes from `TimeProvider`.
 - **Alternatives:** Repositories per aggregate (more code, hides useful EF features); MediatR (an extra dependency, commercial license since v13, for little gain here); a `Result<T>` type instead of exceptions (more explicit, but more ceremony in every handler).
 - **Consequences:** Handlers stay short and testable. Validation runs before any database work.
+
+## ADR-013 Code coverage with coverlet.MTP and ReportGenerator, gated in CI
+
+- **Context:** #26 asks for a coverage report in CI. The tests run on Microsoft.Testing.Platform (xUnit v3), so the collector has to support it.
+- **Decision:**
+  - **coverlet.MTP** (MIT) collects Cobertura coverage in both test projects. Only `CloudTask.*` assemblies count, and generated migrations are excluded.
+  - **ReportGenerator** (Apache-2.0), pinned as a repo-local tool, merges the results into a job summary and an HTML artifact.
+  - A CI step fails the build below **95% line / 90% branch** coverage. The first full measurement was 97.1% / 91.8%, so the minimum sits just under it and catches real regressions, not noise. The value is checked from ReportGenerator's `Summary.json`, because version 5.6.3 doesn't accept a threshold on its command line (verified: the flag is reported as unknown).
+- **Alternatives:**
+  - `Microsoft.Testing.Extensions.CodeCoverage`: first-party, but distributed under a proprietary license file rather than an open-source license.
+  - Codecov or Coveralls: nice pull-request comments, but they're external services needing a token and sending code metadata to a third party.
+  - A higher minimum such as 100%: it would push towards tests written for the number instead of for behavior.
+- **Consequences:**
+  - Raising the minimum is a deliberate change in `ci.yml`.
+  - Every remaining gap is either tested or explained in docs/ARCHITECTURE.md.
+  - Coverage only shows what no test runs. It says nothing about whether the assertions are good; mutation checks in each PR do that.

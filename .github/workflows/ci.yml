@@ -75,8 +75,8 @@ jobs:
       # measured value, so it only catches real regressions (docs/ARCHITECTURE.md).
       - name: Enforce minimum coverage
         env:
-          MIN_LINE_COVERAGE: 0
-          MIN_BRANCH_COVERAGE: 0
+          MIN_LINE_COVERAGE: 95
+          MIN_BRANCH_COVERAGE: 90
         run: |
           line=$(jq ".summary.linecoverage" CoverageReport/Summary.json)
           branch=$(jq ".summary.branchcoverage" CoverageReport/Summary.json)

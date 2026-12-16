@@ -85,13 +85,30 @@ dotnet test --solution CloudTask.slnx
 
 | Project | What it covers | Needs |
 |---------|----------------|-------|
-| `CloudTask.UnitTests` | Domain rules, role policy, task lifecycle, architecture dependency rule | nothing |
-| `CloudTask.IntegrationTests` | HTTP pipeline, health checks, error handling, EF Core persistence and database constraints | **Docker** (running) |
+| `CloudTask.UnitTests` | Domain rules at their boundaries, request validators, role policy, task lifecycle, configuration and persistence guards, architecture dependency rule | nothing |
+| `CloudTask.IntegrationTests` | Every endpoint group over HTTP, authorization and cross-tenant attacks, security limits, health checks, error handling, EF Core persistence and database constraints | **Docker** (running) |
 
 Integration tests start a throw-away `postgres:18-alpine` container with
 [Testcontainers](https://dotnet.testcontainers.org/), apply all migrations from scratch and reset
 the data before each test. They never touch your local `docker compose` database.
 Tests that share the container run sequentially (xUnit collection `Database`).
+
+### Code coverage
+
+CI collects coverage with [coverlet.MTP](https://github.com/coverlet-coverage/coverlet) in both
+test projects and publishes a summary on each run's page plus an HTML report artifact
+(`coverage-report`). Only `CloudTask.*` assemblies count, and generated migrations are excluded.
+**The build fails below 95% line or 90% branch coverage.** To produce the same report locally
+(integration tests need Docker):
+
+```bash
+dotnet tool restore
+dotnet test --solution CloudTask.slnx --results-directory TestResults --coverlet --coverlet-output-format cobertura --coverlet-include "[CloudTask.*]*" --coverlet-exclude-by-file "**/Migrations/*.cs"
+dotnet tool run reportgenerator -reports:"TestResults/**/*.cobertura*.xml" -targetdir:CoverageReport -reporttypes:HtmlInline
+```
+
+Coverage is a map of what no test runs, not a goal. Each gap is either tested or explained
+(docs/ARCHITECTURE.md, "Code coverage").
 
 ## Running the API
 
