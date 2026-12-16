@@ -123,13 +123,10 @@ public sealed class RateLimitingTests
         return response.StatusCode;
     }
 
-    /// <summary>
-    /// Small limits, and a test-only middleware that sets the connection IP from a header: the
-    /// in-memory server has no network connection, so every request would otherwise share one IP.
-    /// </summary>
+    /// <summary>Small limits, and the client IP taken from a test header (<see cref="ClientIpFromHeader"/>).</summary>
     private sealed class LimitedApiFactory(int permitLimit, int windowSeconds) : CloudTaskApiFactory(NoDatabaseApiFactory.UnreachableDatabase)
     {
-        public const string ClientIpHeader = "X-Test-Client-Ip";
+        public const string ClientIpHeader = ClientIpFromHeader.Header;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -138,22 +135,5 @@ public sealed class RateLimitingTests
             builder.UseSetting("RateLimiting:Auth:WindowSeconds", windowSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, ClientIpFromHeader>());
         }
-    }
-
-    private sealed class ClientIpFromHeader : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.Use((context, nextMiddleware) =>
-            {
-                if (IPAddress.TryParse(context.Request.Headers[LimitedApiFactory.ClientIpHeader], out var ip))
-                {
-                    context.Connection.RemoteIpAddress = ip;
-                }
-
-                return nextMiddleware(context);
-            });
-            next(app);
-        };
     }
 }

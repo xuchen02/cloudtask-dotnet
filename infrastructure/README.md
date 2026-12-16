@@ -83,4 +83,5 @@ az group delete --name rg-cloudtask
 
 - **PostgreSQL** accepts connections from Azure services (`0.0.0.0` firewall rule), not from the internet in general. Every connection needs TLS with certificate verification (`SSL Mode=VerifyFull`) and a long random password. A private network (VNet-injected environment and private PostgreSQL access) is the stronger option; ADR-016 explains why it isn't the default yet.
 - **The deploy identity** can only be used by jobs of `xuchen02/cloudtask-dotnet` that run in the GitHub environment `production`. That environment can require a manual approval.
-- **Before the first deployment**, the API must trust `X-Forwarded-For` from the Container Apps ingress only. Otherwise every client shares one rate-limit bucket (issue #29).
+- **Client IPs behind the ingress:** the API believes `X-Forwarded-For` and `X-Forwarded-Proto` only from the private ranges the ingress connects from (`ForwardedHeaders__KnownNetworks__*`). It unwraps a single hop, so an address the client wrote itself is ignored (`TrustedProxies`, ADR-017).
+- **To check after the first deployment:** send more than 10 logins with a different fake `X-Forwarded-For` each time. They must still get 429. If they don't, the ingress doesn't append the client address as assumed, so stop and investigate.

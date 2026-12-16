@@ -24,6 +24,9 @@ builder.Services.AddCloudTaskAuthentication(builder.Configuration);
 
 // Abuse limits (#23): per-IP rate limit on /auth, small request bodies, no Server header.
 builder.Services.AddAuthRateLimiting(builder.Configuration);
+
+// Client IP and scheme from X-Forwarded-* only when sent by a trusted proxy network (#29).
+builder.Services.AddTrustedProxies(builder.Configuration);
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
     kestrel.AddServerHeader = false;
@@ -51,7 +54,10 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-// First, so every response gets the headers, including errors written further down.
+// Before anything that reads the client IP or the scheme (rate limiting, HSTS).
+app.UseTrustedProxies();
+
+// Early, so every response gets the headers, including errors written further down.
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
