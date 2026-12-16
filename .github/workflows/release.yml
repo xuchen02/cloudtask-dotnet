@@ -1,10 +1,20 @@
 name: Release images
 
 # Publishes the API and migrator images to GitHub Container Registry (ghcr.io) for a version tag
-# such as v1.2.0 or v1.2.0-rc.1 (ADR-015). Started by hand, it only builds: nothing is pushed.
+# such as v1.2.0 or v1.2.0-rc.1 (ADR-015). On pull requests that change the images, and when
+# started by hand, it only builds both architectures (dry run): nothing is pushed.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/release.yml
+      - "**/*.csproj"
+      - Directory.Packages.props
+      - global.json
   workflow_dispatch:
 
 permissions:
@@ -16,13 +26,18 @@ concurrency:
 
 jobs:
   # The full CI (format, build, all tests, coverage gate, container smoke test) for the tagged commit.
+  # Skipped on pull requests, where ci.yml already runs on its own.
   ci:
     name: CI
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   publish:
     name: Publish ${{ matrix.image }} image
     needs: ci
+    if: >-
+      !cancelled() && (needs.ci.result == 'success'
+      || (github.event_name == 'pull_request' && needs.ci.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
