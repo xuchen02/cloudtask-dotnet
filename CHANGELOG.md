@@ -37,6 +37,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Release workflow: a version tag on `main` reruns CI, then publishes the API and migrator images to GHCR for amd64 and arm64 with signed build provenance; pre-releases never get `latest`; pull requests that change the images get a dry-run build.
 - Azure infrastructure in Bicep (not deployed): Container Apps on the Consumption profile with a migrator job, PostgreSQL Flexible Server B1ms, Key Vault with managed identity, a GitHub OIDC deploy identity, a capped Log Analytics workspace and an optional budget; compiled and linted in CI; cost estimate of about €17/month always on.
 - Client IP and scheme from `X-Forwarded-For` / `X-Forwarded-Proto` only when the connection comes from a configured proxy network (`ForwardedHeaders:KnownNetworks`), one hop only; nothing is trusted when unconfigured.
+- Deployment workflow (not yet run against Azure): GitHub OIDC sign-in, image provenance check, migrator job before the API, readiness and spoofed-header checks; manual by version or after a stable release when `AZURE_DEPLOY_ENABLED` is set; the script is tested in CI against stubs.
 
 ### Security
 

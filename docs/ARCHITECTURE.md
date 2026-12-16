@@ -144,6 +144,7 @@ setting a different one later throws.
 flowchart LR
     Dev[GitHub repo] -->|push / PR| GA[GitHub Actions<br/>build · format · test]
     GA -->|on v* tag, after full CI| GHCR[GitHub Container Registry<br/>api + migrator images, amd64/arm64]
+    GA -->|deploy.yml, OIDC| MIG
     GHCR --> MIG[Migrator job<br/>EF Core bundle]
     MIG --> PG
     GHCR --> ACA[Azure Container Apps<br/>CloudTask.Api]

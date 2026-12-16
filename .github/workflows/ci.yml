@@ -147,3 +147,8 @@ jobs:
           CLOUDTASK_VERSION=0.0.0 \
             az bicep build-params --file infrastructure/main.bicepparam --stdout > /dev/null
           echo "Bicep compiled."
+
+      # The deployment script (scripts/deploy-azure.sh) against stubbed az and curl: order of
+      # steps, a failed or hanging migration never touching the API, readiness and spoof checks.
+      - name: Test the deployment script
+        run: bash scripts/test-deploy-azure.sh

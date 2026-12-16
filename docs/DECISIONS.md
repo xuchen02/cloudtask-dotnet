@@ -185,3 +185,34 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Consequences:**
   - Locally and in tests, behavior is unchanged: headers are ignored.
   - The assumption that the ingress appends the real client address is checked once after the first deployment (infrastructure/README.md).
+
+## ADR-018 Deployment: GitHub OIDC, migrations first, checks after, scripted and tested
+
+- **Context:** #30 asks for a deployment workflow with no stored Azure credentials and a migration step. Nothing can run against Azure yet: no subscription exists until the owner approves the costs (ADR-016).
+- **Decision:**
+  - **OIDC sign-in:**
+    - `azure/login` exchanges GitHub's short-lived OIDC token for an Azure token as `cloudtask-deploy-id`.
+    - That identity trusts only jobs of this repository in the GitHub environment `production`, which can require manual approval.
+    - GitHub stores identifiers only (client, tenant, subscription, resource group), never a password or key.
+  - **Provenance check:** before anything changes, `gh attestation verify` checks that both images were built by this repository's `release.yml` (ADR-015).
+  - **Order of steps** (`scripts/deploy-azure.sh`):
+    1. Point the migrator job at the new image, start it and wait. If it fails, is stopped or hangs past 10 minutes, the deployment stops and the API is untouched.
+    2. Update the API image.
+    3. Wait for `/health/ready` (allowing for a cold start).
+    4. Send more `/auth` requests than the limit, each with a different spoofed `X-Forwarded-For`. One must get 429, which proves on the real ingress what ADR-017 assumes.
+  - **Tested without Azure:** the logic lives in a script, and `scripts/test-deploy-azure.sh` runs it in CI against stubbed `az` and `curl`. It covers seven scenarios: order of steps, failed and hanging migrations, never ready, a spoof that escapes, skipping that check, and an invalid version.
+  - **Triggers:**
+    - By hand with a version, which is also the rollback path.
+    - Automatically after a stable release tag, once the repository variable `AZURE_DEPLOY_ENABLED` is `true`. Pre-releases never deploy automatically.
+- **Alternatives:**
+  - A service principal with a client secret stored in GitHub: a long-lived credential to rotate and to leak.
+  - Deploying the Bicep template on every release: slower and riskier for an image change. The template is applied by hand when the infrastructure changes.
+  - Running migrations from the runner: impossible once the database is private, and it would need database credentials in GitHub.
+- **Consequences:**
+  - Migrations are forward-only, so a rollback deploys an older API against a newer schema. Migrations must therefore stay additive (expand first, remove columns in a later release).
+  - Some things can only be checked against a real subscription:
+    - the `az containerapp` command options
+    - the format of `gh attestation verify --signer-workflow`
+    - the ingress behavior
+
+    The first deployment will show them; until then they are review-only.
