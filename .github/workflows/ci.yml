@@ -43,19 +43,48 @@ jobs:
       - name: Restore
         run: dotnet restore CloudTask.slnx
 
+      - name: Restore tools (ReportGenerator, pinned in dotnet-tools.json)
+        run: dotnet tool restore
+
       - name: Check formatting
         run: dotnet format CloudTask.slnx --verify-no-changes --no-restore
 
       - name: Build
         run: dotnet build CloudTask.slnx --configuration Release --no-restore
 
-      - name: Test
+      # Coverage is collected by coverlet.MTP (MIT) in both test projects. Only our assemblies
+      # count, and generated EF Core migrations are excluded.
+      - name: Test (with coverage)
         run: >-
           dotnet test --solution CloudTask.slnx
           --configuration Release
           --no-build
           --report-xunit-trx
           --results-directory TestResults
+          --coverlet
+          --coverlet-output-format cobertura
+          --coverlet-include "[CloudTask.*]*"
+          --coverlet-exclude-by-file "**/Migrations/*.cs"
+
+      - name: Coverage report
+        run: |
+          dotnet tool run reportgenerator -reports:"TestResults/**/*.cobertura*.xml" -targetdir:CoverageReport -reporttypes:"HtmlInline;MarkdownSummaryGithub;JsonSummary" -verbosity:Warning
+          cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      # A drop below the minimum fails the build. The minimum sits a little under the
+      # measured value, so it only catches real regressions (docs/ARCHITECTURE.md).
+      - name: Enforce minimum coverage
+        env:
+          MIN_LINE_COVERAGE: 95
+          MIN_BRANCH_COVERAGE: 90
+        run: |
+          line=$(jq ".summary.linecoverage" CoverageReport/Summary.json)
+          branch=$(jq ".summary.branchcoverage" CoverageReport/Summary.json)
+          echo "Line coverage: $line% (minimum $MIN_LINE_COVERAGE%), branch coverage: $branch% (minimum $MIN_BRANCH_COVERAGE%)"
+          if awk -v l="$line" -v b="$branch" -v ml="$MIN_LINE_COVERAGE" -v mb="$MIN_BRANCH_COVERAGE" "BEGIN { exit !(l < ml || b < mb) }"; then
+            echo "::error::Coverage fell below the minimum."
+            exit 1
+          fi
 
       - name: Upload test results
         if: always()
@@ -63,4 +92,12 @@ jobs:
         with:
           name: test-results
           path: TestResults
+          if-no-files-found: ignore
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: CoverageReport
           if-no-files-found: ignore
