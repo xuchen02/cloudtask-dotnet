@@ -34,6 +34,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Unit tests for business rules at their boundaries: shared text rules (trimming, blank, exact maximum), task and project no-ops and cleared fields, membership and role edge cases, and every request validator (paging, filters, sort whitelist, PATCH fields, roles).
 - Code coverage in CI (coverlet.MTP, ReportGenerator): job summary, HTML report artifact and a 95% line / 90% branch minimum; tests for the gaps the report found (fail-closed role policy without a usable route organization, defense-in-depth role checks, token lifetime limits, blocked synchronous SaveChanges).
 - Production container image (multi-stage, Alpine ASP.NET runtime, non-root, liveness HEALTHCHECK) and a one-shot EF Core migrator image; `docker compose --profile app` runs PostgreSQL, migrations and the API with a read-only filesystem and no capabilities; a CI job smoke tests the running stack.
+- Release workflow: a version tag on `main` reruns CI, then publishes the API and migrator images to GHCR for amd64 and arm64 with signed build provenance; pre-releases never get `latest`; pull requests that change the images get a dry-run build.
 
 ### Security
 

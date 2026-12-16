@@ -143,7 +143,7 @@ setting a different one later throws.
 ```mermaid
 flowchart LR
     Dev[GitHub repo] -->|push / PR| GA[GitHub Actions<br/>build · format · test]
-    GA -->|on tag| GHCR[GitHub Container Registry<br/>image]
+    GA -->|on v* tag, after full CI| GHCR[GitHub Container Registry<br/>api + migrator images, amd64/arm64]
     GHCR --> MIG[Migrator job<br/>EF Core bundle]
     MIG --> PG
     GHCR --> ACA[Azure Container Apps<br/>CloudTask.Api]
