@@ -54,8 +54,9 @@ cloudtask-dotnet/
 ├── Directory.Build.props    # shared settings: net10.0, nullable, warnings-as-errors
 ├── Directory.Packages.props # central package version management
 ├── .editorconfig
-├── Dockerfile
-└── docker-compose.yml
+├── Dockerfile               # API image + one-shot migrator image (ADR-014)
+├── docker-compose.yml       # PostgreSQL; with --profile app also migrations + API
+└── scripts/container-smoke-test.sh
 ```
 
 ## Request flow (example: update task status)
@@ -143,6 +144,8 @@ setting a different one later throws.
 flowchart LR
     Dev[GitHub repo] -->|push / PR| GA[GitHub Actions<br/>build · format · test]
     GA -->|on tag| GHCR[GitHub Container Registry<br/>image]
+    GHCR --> MIG[Migrator job<br/>EF Core bundle]
+    MIG --> PG
     GHCR --> ACA[Azure Container Apps<br/>CloudTask.Api]
     ACA --> PG[(Azure Database for<br/>PostgreSQL Flexible Server)]
     ACA --> KV[Azure Key Vault<br/>JWT key, connection string]

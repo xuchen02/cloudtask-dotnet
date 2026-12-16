@@ -101,3 +101,18 @@ jobs:
           name: coverage-report
           path: CoverageReport
           if-no-files-found: ignore
+
+  container:
+    name: Container smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Builds both images (API and migrator), starts PostgreSQL + migrations + API with
+      # Docker Compose and checks health, a register/login round trip, the non-root user,
+      # the read-only filesystem and the security headers (scripts/container-smoke-test.sh).
+      - name: Build images and smoke test the stack
+        run: bash scripts/container-smoke-test.sh

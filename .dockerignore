@@ -1,0 +1,19 @@
+# Only what the image build needs is sent to Docker; secrets and build output never are.
+**/bin/
+**/obj/
+**/TestResults/
+**/CoverageReport/
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+docs/
+infrastructure/
+tests/
+**/*.user
+.env
+.env.*
+**/appsettings.*.local.json
+**/secrets.json
+*.md
