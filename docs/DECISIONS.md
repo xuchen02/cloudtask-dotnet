@@ -138,3 +138,33 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Consequences:**
   - Tag-only behavior (version tags, the on-`main` check, push and attestation) can only run with a real tag. It was checked by review and the dry run, and the first tag will confirm it.
   - A new GHCR package's visibility should be checked once after the first publish (package settings on GitHub).
+
+## ADR-016 Azure hosting: Container Apps (Consumption) + PostgreSQL Flexible Server, kept cheap
+
+- **Context:** #29 asks for Azure infrastructure in Bicep. This is a portfolio project, so the monthly cost has to be small and predictable, and it must be approved before anything is created.
+- **Decision** (`infrastructure/main.bicep`, costs in `infrastructure/README.md`):
+  - **Container Apps, Consumption profile only:**
+    - The API scales between 0 and 1 replica; the migrator runs as a manual job.
+    - No Dedicated profile, private endpoint or planned maintenance window. Microsoft's billing docs say those add an hourly management charge (€0.0912/hour, about €67/month, at today's retail price).
+  - **PostgreSQL Flexible Server, Burstable B1ms with 32 GB:** about €17/month always on, and about €4/month while stopped.
+  - **Secrets:**
+    - Key Vault in RBAC mode holds the connection string and the JWT key.
+    - The containers reference them through a user-assigned managed identity, so no secret value sits in the Container Apps configuration or in the repository.
+  - **Deployments:**
+    - A separate identity, federated with GitHub OIDC for one repository and one GitHub environment, with Contributor on this resource group only.
+    - A tighter custom role is possible later.
+  - **Network:**
+    - PostgreSQL has public access limited to Azure services, plus TLS with full certificate verification and a long random password.
+    - This is weaker than a private network: any Azure-hosted client can reach the port, though not authenticate.
+    - The private option (a VNet-injected environment and private PostgreSQL access) is the planned upgrade. It isn't the default because Microsoft's billing page says a custom VNet "might" add charges without saying which. I won't commit to a cost I can't state.
+  - **One API replica:** the in-memory `/auth` rate limiter stays exact. Scaling out later needs a shared store such as Redis.
+  - **Cost guards:** a Log Analytics daily cap (0.1 GB) and an optional budget with e-mail alerts.
+- **Alternatives:**
+  - Azure App Service: always-on plan, no scale to zero, and the Basic tier costs more than this whole setup.
+  - AKS: far more to run than one API needs.
+  - Azure SQL serverless: would need a different database provider and new migrations.
+  - A PostgreSQL container inside Container Apps: no managed backups or patching, and data on an Azure Files volume.
+- **Consequences:**
+  - The first request after an idle period is slower (cold start).
+  - Before the first deployment, the API must trust `X-Forwarded-For` only from the ingress (#29), or all clients share one rate-limit bucket.
+  - Bicep is compiled and linted in CI, with linter warnings failing the job. A real `what-if` needs an Azure sign-in and runs at deployment time.

@@ -35,6 +35,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Code coverage in CI (coverlet.MTP, ReportGenerator): job summary, HTML report artifact and a 95% line / 90% branch minimum; tests for the gaps the report found (fail-closed role policy without a usable route organization, defense-in-depth role checks, token lifetime limits, blocked synchronous SaveChanges).
 - Production container image (multi-stage, Alpine ASP.NET runtime, non-root, liveness HEALTHCHECK) and a one-shot EF Core migrator image; `docker compose --profile app` runs PostgreSQL, migrations and the API with a read-only filesystem and no capabilities; a CI job smoke tests the running stack.
 - Release workflow: a version tag on `main` reruns CI, then publishes the API and migrator images to GHCR for amd64 and arm64 with signed build provenance; pre-releases never get `latest`; pull requests that change the images get a dry-run build.
+- Azure infrastructure in Bicep (not deployed): Container Apps on the Consumption profile with a migrator job, PostgreSQL Flexible Server B1ms, Key Vault with managed identity, a GitHub OIDC deploy identity, a capped Log Analytics workspace and an optional budget; compiled and linted in CI; cost estimate of about €17/month always on.
 
 ### Security
 
