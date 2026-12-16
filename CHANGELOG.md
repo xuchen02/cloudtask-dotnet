@@ -33,6 +33,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Cross-tenant access suite: every organization endpoint is attacked from another organization (outsider and id smuggling) and must answer 404 exactly like an unknown id, with a row-version snapshot proving no data changed; new endpoints are covered automatically.
 - Unit tests for business rules at their boundaries: shared text rules (trimming, blank, exact maximum), task and project no-ops and cleared fields, membership and role edge cases, and every request validator (paging, filters, sort whitelist, PATCH fields, roles).
 - Code coverage in CI (coverlet.MTP, ReportGenerator): job summary, HTML report artifact and a 95% line / 90% branch minimum; tests for the gaps the report found (fail-closed role policy without a usable route organization, defense-in-depth role checks, token lifetime limits, blocked synchronous SaveChanges).
+- Production container image (multi-stage, Alpine ASP.NET runtime, non-root, liveness HEALTHCHECK) and a one-shot EF Core migrator image; `docker compose --profile app` runs PostgreSQL, migrations and the API with a read-only filesystem and no capabilities; a CI job smoke tests the running stack.
 
 ### Security
 

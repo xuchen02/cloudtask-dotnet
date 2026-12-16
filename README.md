@@ -144,6 +144,24 @@ Logs are human-readable in Development and structured JSON in other environments
 
 Containerizing the API itself and API documentation will be added as the corresponding milestones are completed.
 
+## Running with Docker (the whole stack)
+
+The production image runs the API without the .NET SDK, as a non-root user (ADR-014).
+Docker Compose starts PostgreSQL, applies the migrations with a one-shot `migrate` service,
+then starts the API:
+
+```bash
+cp .env.example .env    # set POSTGRES_PASSWORD and JWT_SIGNING_KEY (a random base64 key, see above)
+docker compose --profile app up -d --build
+curl http://localhost:8080/health/ready
+docker compose --profile app down
+```
+
+- Without `--profile app`, `docker compose up -d` still starts only PostgreSQL (for `dotnet run` and the tests).
+- The API listens on `127.0.0.1:8080` (change it with `API_PORT`), over plain HTTP. That is fine on your own machine; in Azure, TLS ends at the ingress.
+- The containers run with a read-only filesystem, no Linux capabilities and `no-new-privileges`.
+- `bash scripts/container-smoke-test.sh` builds the images and checks the running stack, like the `Container smoke test` CI job. It uses its own Compose project and throw-away secrets, so it doesn't touch your `.env` or your local database.
+
 ## License
 
 [MIT](LICENSE)

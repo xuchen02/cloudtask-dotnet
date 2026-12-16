@@ -75,4 +75,5 @@ if grep -qi '^server:' <<<"$headers"; then fail "a Server header is sent"; fi
 grep -qi '^x-content-type-options: nosniff' <<<"$headers" || fail "security headers are missing"
 pass "security headers present, no Server header"
 
+docker image ls --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep "^cloudtask-.*:local" | sed "s/^/size /"
 echo "Container smoke test passed."

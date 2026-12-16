@@ -102,3 +102,21 @@ Status: **Proposed** until approved, then **Accepted**.
   - Raising the minimum is a deliberate change in `ci.yml`.
   - Every remaining gap is either tested or explained in docs/ARCHITECTURE.md.
   - Coverage only shows what no test runs. It says nothing about whether the assertions are good; mutation checks in each PR do that.
+
+## ADR-014 Production container: Alpine runtime, non-root, migrations as a separate one-shot image
+
+- **Context:** #27 asks for a production image and a Compose stack with the API and PostgreSQL. ADR-010 already says migrations never run at API startup.
+- **Decision:**
+  - **Multi-stage Dockerfile.** The SDK image only builds. The API runs on `mcr.microsoft.com/dotnet/aspnet:10.0-alpine`, framework-dependent, as the unprivileged `app` user (`$APP_UID`, 1654) that the .NET images define. A `HEALTHCHECK` probes `/health/live` with Alpine's built-in `wget`.
+  - **A separate `migrator` target** packages an EF Core migration bundle (a self-contained executable) on `runtime-deps:10.0-alpine`. Compose runs it once, and the API waits for it to exit successfully (`service_completed_successfully`). The deployment pipeline (M7) will run the same image as a job before rolling out a new API version.
+  - **Compose profiles:** the API and the migrator belong to the `app` profile, so the existing `docker compose up -d` workflow for development still starts only PostgreSQL.
+  - **Hardening in Compose:** read-only root filesystem (tmpfs `/tmp`), `cap_drop: ALL`, `no-new-privileges`, ports bound to localhost.
+  - **Secrets** come from `.env` (git-ignored) as environment variables, never from the image. `.dockerignore` keeps `.env`, `secrets.json`, tests, docs and build output out of the build context.
+  - **CI** builds both images and runs `scripts/container-smoke-test.sh` against the real stack. It checks health, migrations, a register/login round trip, the non-root user, the read-only filesystem and the security headers.
+- **Alternatives:**
+  - Chiseled Ubuntu images (`-noble-chiseled`): smaller attack surface and no shell, but no shell also means no simple `HEALTHCHECK` and harder debugging. A reasonable later step.
+  - Applying migrations at API startup (`Database.Migrate()`): simplest, but replicas race each other and the API needs DDL rights (rejected in ADR-010).
+  - A self-contained or ReadyToRun API: faster startup, larger image, not needed here.
+- **Consequences:**
+  - Migrations run with the same connection string as the API for now; a separate database user with DDL rights belongs to the Azure setup (M7).
+  - The migrator image must be rebuilt with every schema change; it is built from the same commit as the API.
