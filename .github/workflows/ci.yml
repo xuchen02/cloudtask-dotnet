@@ -141,5 +141,9 @@ jobs:
           echo "Linter findings: $issues"
           [ "$issues" -eq 0 ]
           az bicep build --file infrastructure/main.bicep --stdout > /dev/null
-          az bicep build-params --file infrastructure/main.bicepparam --stdout > /dev/null
+          # Placeholders, not secrets: only to check the parameter file compiles.
+          POSTGRES_ADMIN_PASSWORD=placeholder-not-a-secret \
+          JWT_SIGNING_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+          CLOUDTASK_VERSION=0.0.0 \
+            az bicep build-params --file infrastructure/main.bicepparam --stdout > /dev/null
           echo "Bicep compiled."
