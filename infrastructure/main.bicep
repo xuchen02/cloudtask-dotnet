@@ -262,6 +262,16 @@ var appEnvironment = [
   { name: 'Jwt__SigningKey', secretRef: 'jwt-signing-key' }
 ]
 
+// The container has no public address: every request reaches it through the environment's
+// ingress, from a private address. Trusting the private ranges is therefore trusting the ingress,
+// and the API only unwraps the one hop the ingress appended (TrustedProxies, ForwardLimit = 1).
+// To check after the first deployment: a spoofed X-Forwarded-For must not escape the /auth limit.
+var trustedProxyNetworks = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10']
+var apiEnvironment = concat(appEnvironment, map(range(0, length(trustedProxyNetworks)), i => {
+  name: 'ForwardedHeaders__KnownNetworks__${i}'
+  value: trustedProxyNetworks[i]
+}))
+
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${namePrefix}-api'
   location: location
@@ -293,7 +303,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: appEnvironment
+          env: apiEnvironment
           probes: [
             {
               type: 'Liveness'

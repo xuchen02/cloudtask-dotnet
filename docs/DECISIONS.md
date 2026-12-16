@@ -166,5 +166,22 @@ Status: **Proposed** until approved, then **Accepted**.
   - A PostgreSQL container inside Container Apps: no managed backups or patching, and data on an Azure Files volume.
 - **Consequences:**
   - The first request after an idle period is slower (cold start).
-  - Before the first deployment, the API must trust `X-Forwarded-For` only from the ingress (#29), or all clients share one rate-limit bucket.
+  - The API trusts `X-Forwarded-For` only from the ingress's private networks (ADR-017). Otherwise all clients would share one rate-limit bucket.
   - Bicep is compiled and linted in CI, with linter warnings failing the job. A real `what-if` needs an Azure sign-in and runs at deployment time.
+
+## ADR-017 Trust X-Forwarded-* only from configured proxy networks, one hop
+
+- **Context:** behind the Container Apps ingress, the API sees the ingress's address as the client. The per-IP `/auth` limit would then put every user in one bucket. Believing `X-Forwarded-For` from anyone would be worse: a client could send a new value per request and never be limited (#23, #29).
+- **Decision:**
+  - `ForwardedHeaders:KnownNetworks` (CIDR list) names the networks a trusted proxy connects from. Only from those does the API take the client IP and scheme from `X-Forwarded-For` and `X-Forwarded-Proto`.
+  - `ForwardLimit = 1`: only the entry the proxy appended is used, never earlier entries written by the client.
+  - **With nothing configured, the middleware isn't added at all.** ASP.NET Core's forwarded headers middleware with empty `KnownProxies` and `KnownIPNetworks` lists trusts every source. A test caught this during development: the first version cleared the lists and was open to spoofing.
+  - An invalid network stops the API at startup with the offending value in the message.
+  - On Azure (ADR-016) the private ranges are trusted, because the container is only reachable through the ingress.
+  - The middleware runs first, so the rate limiter and HSTS see the real client and scheme.
+- **Alternatives:**
+  - The `ASPNETCORE_FORWARDEDHEADERS_ENABLED` switch: it trusts every source, which is fine only on a fully isolated network and impossible to test as a rule of this app.
+  - Reading the header in the rate limiter: it duplicates the middleware and gets the hop counting wrong easily.
+- **Consequences:**
+  - Locally and in tests, behavior is unchanged: headers are ignored.
+  - The assumption that the ingress appends the real client address is checked once after the first deployment (infrastructure/README.md).

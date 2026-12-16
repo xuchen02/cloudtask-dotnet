@@ -55,9 +55,9 @@ internal static class AuthRateLimiting
     }
 
     /// <summary>
-    /// The connection's IP. X-Forwarded-For is deliberately not trusted here: anyone could send a
-    /// new value per request and never be limited. Behind a proxy, configure forwarded headers
-    /// with the proxy's known addresses first (deployment, M7).
+    /// The client IP. X-Forwarded-For is never read here: anyone could send a new value per
+    /// request and never be limited. Behind a trusted proxy, the forwarded headers middleware has
+    /// already replaced the connection IP with the client's (TrustedProxies).
     /// </summary>
     internal static string PartitionKey(HttpContext httpContext) =>
         httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
