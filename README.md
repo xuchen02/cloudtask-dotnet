@@ -177,6 +177,8 @@ git tag -a v1.0.0 -m "CloudTask 1.0.0" && git push origin v1.0.0
 
 Pull requests that change the images run the same workflow as a dry run, which builds both architectures and pushes nothing.
 
+Deploying to Azure is a separate workflow (`deploy.yml`, ADR-018): by hand with a version, or after a stable release once enabled. Setup is described in [infrastructure/README.md](infrastructure/README.md).
+
 ## License
 
 [MIT](LICENSE)

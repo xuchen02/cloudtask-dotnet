@@ -66,12 +66,41 @@ export BUDGET_EMAIL="you@example.com"     # optional
 
 az deployment group what-if --resource-group rg-cloudtask --parameters infrastructure/main.bicepparam
 az deployment group create  --resource-group rg-cloudtask --parameters infrastructure/main.bicepparam
-
-az containerapp job start --resource-group rg-cloudtask --name cloudtask-migrate
 ```
+
+`create` starts the API with `CLOUDTASK_VERSION` before any migration has run, so the database is still empty. Right after it, run the deploy workflow below with the same version: it applies the migrations, then checks the API. Every later version goes through that workflow too.
 
 - `what-if` shows every change before anything is created.
 - The secrets exist only in the shell and in Key Vault. Neither file stores them, and the outputs contain none.
+
+### Connecting GitHub Actions (once)
+
+The deploy workflow (`.github/workflows/deploy.yml`, ADR-018) signs in with OIDC, as the
+`cloudtask-deploy-id` identity created above. Nothing secret is stored in GitHub:
+
+1. In GitHub, create the environment **`production`** (Settings > Environments). Add yourself as a required reviewer if every deployment should wait for your approval.
+2. Add these **environment variables**, which are identifiers, not secrets:
+   - `AZURE_CLIENT_ID`: the `deployClientId` output of the deployment
+   - `AZURE_TENANT_ID`: from `az account show --query tenantId -o tsv`
+   - `AZURE_SUBSCRIPTION_ID`: from `az account show --query id -o tsv`
+   - `AZURE_RESOURCE_GROUP`: `rg-cloudtask`
+3. Deploy a version by hand: Actions > **Deploy to Azure** > Run workflow > `1.0.0`.
+4. Optional: set the repository variable `AZURE_DEPLOY_ENABLED=true`, so every stable release tag deploys after its images are published. Pre-releases never deploy automatically.
+
+Each deployment runs the following steps:
+1. It verifies both images' build provenance.
+2. It runs the migrator job and waits for it. If the migration fails or hangs, the API is left untouched.
+3. It updates the API image.
+4. It waits for `/health/ready`.
+5. It checks that a spoofed `X-Forwarded-For` can't escape the `/auth` limit.
+
+The same script works by hand after `az login`:
+
+```bash
+VERSION=1.0.0 RESOURCE_GROUP=rg-cloudtask bash scripts/deploy-azure.sh
+```
+
+**Rolling back** means deploying the previous version. Migrations only go forward, so an older API must still work with the newer schema. That is why migrations stay additive: add columns and tables first, and remove them in a later release.
 
 Remove everything:
 
