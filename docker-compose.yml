@@ -1,5 +1,10 @@
-# Local development dependencies for CloudTask.
-# Usage: copy .env.example to .env, set a password, then `docker compose up -d`.
+# CloudTask with Docker Compose. Copy .env.example to .env and set your own values first.
+#
+#   docker compose up -d                        PostgreSQL only, for `dotnet run` and the tests
+#   docker compose --profile app up -d --build  the whole stack: PostgreSQL, migrations, API
+#
+# The API listens on http://localhost:8080 (localhost only). Plain HTTP is for local use;
+# in Azure, TLS ends at the ingress (M7).
 name: cloudtask
 
 services:
@@ -23,6 +28,48 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # Applies pending EF Core migrations, then exits. The API starts only if it succeeded
+  # (migrations never run at API startup, ADR-010).
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      target: migrator
+    image: cloudtask-migrator:local
+    environment:
+      ConnectionStrings__CloudTask: &connection "Host=postgres;Port=5432;Database=${POSTGRES_DB:-cloudtask};Username=${POSTGRES_USER:-cloudtask};Password=${POSTGRES_PASSWORD}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      target: api
+    image: cloudtask-api:local
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__CloudTask: *connection
+      # Not required here, or `docker compose up -d` (PostgreSQL only) would need it too.
+      # If it is missing, the API refuses to start and logs which setting is wrong.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Hardening: nothing in the image is writable, no Linux capabilities, no privilege gain.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   postgres-data:
