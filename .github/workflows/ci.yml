@@ -118,3 +118,32 @@ jobs:
       # the read-only filesystem and the security headers (scripts/container-smoke-test.sh).
       - name: Build images and smoke test the stack
         run: bash scripts/container-smoke-test.sh
+
+  infrastructure:
+    name: Validate infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Compiles and lints the Bicep templates offline. It never signs in to Azure and creates
+      # nothing; deployments are run by hand after cost approval (infrastructure/README.md).
+      # Linter warnings fail the job, like compiler warnings in the .NET build.
+      - name: Compile and lint Bicep
+        run: |
+          az bicep install
+          az bicep version
+          az bicep lint --file infrastructure/main.bicep --diagnostics-format sarif > lint.sarif
+          issues=$(jq '[.runs[].results[]] | length' lint.sarif)
+          jq -r '.runs[].results[] | "\(.level): \(.message.text) (\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine))"' lint.sarif
+          echo "Linter findings: $issues"
+          [ "$issues" -eq 0 ]
+          az bicep build --file infrastructure/main.bicep --stdout > /dev/null
+          # Placeholders, not secrets: only to check the parameter file compiles.
+          POSTGRES_ADMIN_PASSWORD=placeholder-not-a-secret \
+          JWT_SIGNING_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+          CLOUDTASK_VERSION=0.0.0 \
+            az bicep build-params --file infrastructure/main.bicepparam --stdout > /dev/null
+          echo "Bicep compiled."
