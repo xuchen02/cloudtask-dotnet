@@ -31,6 +31,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Role-based authorization policies per organization (`RequireViewer`…`RequireOwner`), evaluated by the authorization middleware before body binding and validation: an insufficient role is 403 even for an invalid body; non-members still get 404. A test pins the role of every organization endpoint.
 - Abuse limits and hardening: per-IP rate limit on `/auth` (429 Problem Details with `Retry-After`, configurable), 64 KB request body limit (413), security headers on every response (`nosniff`, frame denial, restrictive CSP, `no-referrer`, `no-store`), HSTS outside Development, no `Server` header.
 - Cross-tenant access suite: every organization endpoint is attacked from another organization (outsider and id smuggling) and must answer 404 exactly like an unknown id, with a row-version snapshot proving no data changed; new endpoints are covered automatically.
+- Unit tests for business rules at their boundaries: shared text rules (trimming, blank, exact maximum), task and project no-ops and cleared fields, membership and role edge cases, and every request validator (paging, filters, sort whitelist, PATCH fields, roles).
 
 ### Security
 

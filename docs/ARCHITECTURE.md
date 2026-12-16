@@ -31,7 +31,7 @@ Tests:
 
 | Project | Covers |
 |---------|--------|
-| `CloudTask.UnitTests` | Domain rules and application services (fast, no DB) |
+| `CloudTask.UnitTests` | Domain rules and request validators (fast, no DB): every rule at its exact boundary (lengths, dates, page sizes), the no-ops that must not write history, the full status and role matrices (#25) |
 | `CloudTask.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory` + real PostgreSQL via Testcontainers |
 
 ### Planned repository layout
