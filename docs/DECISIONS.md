@@ -120,3 +120,21 @@ Status: **Proposed** until approved, then **Accepted**.
 - **Consequences:**
   - Migrations run with the same connection string as the API for now; a separate database user with DDL rights belongs to the Azure setup (M7).
   - The migrator image must be rebuilt with every schema change; it is built from the same commit as the API.
+
+## ADR-015 Publish images to GHCR only from version tags on main, with provenance
+
+- **Context:** #28 asks for publishing the container image on release tags. The deployment (M7) will pull images from a registry, and an unfinished version must never look like a stable release.
+- **Decision:**
+  - **Trigger:** a `vX.Y.Z` tag (optionally `-suffix`) starts `release.yml`. It reruns the whole CI through `workflow_call` and refuses a tag whose commit isn't on `main`, so only reviewed and tested code is published.
+  - **Registry:** GitHub Container Registry, next to the code. The workflow logs in with its own short-lived `GITHUB_TOKEN` and `packages: write` in the publishing job only, so there is no stored registry secret.
+  - **Both images** (`cloudtask-api`, `cloudtask-migrator`) for `linux/amd64` and `linux/arm64`. Only the build stage runs commands and it runs on the build machine's architecture (`--platform=$BUILDPLATFORM`), so no CPU emulation is needed.
+  - **Tags:** `X.Y.Z`, `X.Y` and `latest` for a stable version; only `X.Y.Z-suffix` for a pre-release; `sha-<commit>` always. Deployments will pin an exact version or digest, never `latest`.
+  - **Provenance:** `actions/attest-build-provenance` signs which workflow and commit produced each image digest (Sigstore, verifiable with `gh attestation verify`).
+  - **Dry run:** pull requests that touch the Dockerfile, packages or this workflow build both architectures and push nothing.
+- **Alternatives:**
+  - Docker Hub: a separate account and a long-lived access token stored as a secret.
+  - Azure Container Registry: costs money and only makes sense once the Azure environment exists (M7).
+  - Publishing on every push to `main`: more images than anyone needs, and no clear "release".
+- **Consequences:**
+  - Tag-only behavior (version tags, the on-`main` check, push and attestation) can only run with a real tag. It was checked by review and the dry run, and the first tag will confirm it.
+  - A new GHCR package's visibility should be checked once after the first publish (package settings on GitHub).

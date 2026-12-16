@@ -162,6 +162,21 @@ docker compose --profile app down
 - The containers run with a read-only filesystem, no Linux capabilities and `no-new-privileges`.
 - `bash scripts/container-smoke-test.sh` builds the images and checks the running stack, like the `Container smoke test` CI job. It uses its own Compose project and throw-away secrets, so it doesn't touch your `.env` or your local database.
 
+## Releases and container images
+
+Pushing a version tag publishes both images to GitHub Container Registry (`.github/workflows/release.yml`, ADR-015):
+
+```bash
+git tag -a v1.0.0 -m "CloudTask 1.0.0" && git push origin v1.0.0
+```
+
+1. The full CI runs again for the tagged commit, which must already be on `main`.
+2. `ghcr.io/xuchen02/cloudtask-api` and `ghcr.io/xuchen02/cloudtask-migrator` are built for `linux/amd64` and `linux/arm64` and pushed with the tags `1.0.0`, `1.0`, `latest` and `sha-<commit>`. A pre-release such as `v1.0.0-rc.1` gets only its exact version, never `latest`.
+3. Each image gets a signed build provenance attestation, which you can check with
+   `gh attestation verify oci://ghcr.io/xuchen02/cloudtask-api:1.0.0 --owner xuchen02`.
+
+Pull requests that change the images run the same workflow as a dry run, which builds both architectures and pushes nothing.
+
 ## License
 
 [MIT](LICENSE)
