@@ -18,7 +18,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <!-- Same version JwtBearer 10.0.16 resolves, so issuing and validating use one library version. -->
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
   </ItemGroup>
   <ItemGroup Label="API documentation">
     <!-- OpenAPI document generated from the endpoints (MIT, first-party). -->
