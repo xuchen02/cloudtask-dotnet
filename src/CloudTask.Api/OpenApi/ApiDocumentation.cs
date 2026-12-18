@@ -110,15 +110,6 @@ internal static partial class ApiDocumentation
             BearerFormat = "JWT",
             Description = "Access token from POST /api/v1/auth/login (valid 15 minutes).",
         };
-
-        // PatchField<T> is described as plain T where it is used (see below); drop the empty wrappers.
-        if (document.Components.Schemas is { } schemas)
-        {
-            foreach (var name in schemas.Keys.Where(name => name.StartsWith("PatchFieldOf", StringComparison.Ordinal)).ToList())
-            {
-                schemas.Remove(name);
-            }
-        }
     }
 
     /// <summary>
@@ -186,16 +177,20 @@ internal static partial class ApiDocumentation
             && Nullability.Create(info).GenericTypeArguments is [{ ReadState: NullabilityState.Nullable }];
     }
 
-    private static OpenApiSchema Nullable(IOpenApiSchema schema) => schema switch
+    /// <summary>
+    /// Today's nullable partial-update fields are strings and dates, described inline. A nullable
+    /// enum or object would come back as a reference: fail loudly instead of documenting it wrongly.
+    /// </summary>
+    private static OpenApiSchema Nullable(IOpenApiSchema schema)
     {
-        OpenApiSchema inline => WithNull(inline),
-        _ => new OpenApiSchema { OneOf = [schema, new OpenApiSchema { Type = JsonSchemaType.Null }] },
-    };
+        if (schema is not OpenApiSchema inline)
+        {
+            throw new NotSupportedException(
+                "A nullable PatchField<T> of an enum or object type is not described yet; extend ApiDocumentation.Nullable.");
+        }
 
-    private static OpenApiSchema WithNull(OpenApiSchema schema)
-    {
-        schema.Type |= JsonSchemaType.Null;
-        return schema;
+        inline.Type |= JsonSchemaType.Null;
+        return inline;
     }
 
     /// <summary>

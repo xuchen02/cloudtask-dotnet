@@ -29,9 +29,8 @@ non-root container, and designed to run on Azure Container Apps.
 - **Abuse limits:** per-IP rate limit on `/auth` that can't be bypassed with a spoofed
   `X-Forwarded-For`, a 64 KB body limit, strict security headers, and errors as RFC 9457 Problem
   Details that never leak stack traces.
-- **418 tests** (97.6% line and 95.2% branch coverage), with the integration tests running against
-  a real PostgreSQL (Testcontainers), not an in-memory fake. CI fails
-  below 95% line or 90% branch coverage, and every pull request was also checked with deliberate
+- **433 tests**, with the integration tests running against a real PostgreSQL (Testcontainers),
+  not an in-memory fake. CI fails below 95% line or 90% branch coverage, and every pull request was also checked with deliberate
   bugs (mutations) to prove the tests notice them.
 - **Supply chain:** multi-architecture images published to GHCR only from version tags on `main`,
   with signed build provenance that the deployment verifies before using an image.
