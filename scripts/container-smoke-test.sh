@@ -75,5 +75,12 @@ if grep -qi '^server:' <<<"$headers"; then fail "a Server header is sent"; fi
 grep -qi '^x-content-type-options: nosniff' <<<"$headers" || fail "security headers are missing"
 pass "security headers present, no Server header"
 
+# The API reference works from the read-only container: the document and the page's own scripts.
+code=$(curl -s -o /dev/null -w '%{http_code}' "$base/openapi/v1.json")
+[ "$code" = 200 ] || fail "/openapi/v1.json returned $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$base/docs/scalar.js")
+[ "$code" = 200 ] || fail "/docs/scalar.js returned $code"
+pass "OpenAPI document and API reference page are served"
+
 docker image ls --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | grep "^cloudtask-.*:local" | sed "s/^/size /"
 echo "Container smoke test passed."

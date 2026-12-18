@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using CloudTask.Application.Abstractions;
 using CloudTask.Application.Common;
 using CloudTask.Application.Tenancy;
@@ -52,6 +54,7 @@ public sealed record UpdateTaskRequest(
     PatchField<DateOnly?> DueDate,
     PatchField<TaskItemStatus> Status)
 {
+    [JsonIgnore] // computed, not part of the request body
     public bool ChangesDetails => Title.IsSet || Description.IsSet || Priority.IsSet || DueDate.IsSet;
 }
 

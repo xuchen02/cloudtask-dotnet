@@ -216,3 +216,25 @@ Status: **Proposed** until approved, then **Accepted**.
     - the ingress behavior
 
     The first deployment will show them; until then they are review-only.
+
+## ADR-019 OpenAPI document and an API reference page, served by the API
+
+- **Context:** the API was documented only by hand in API.md. Reviewers and client developers expect a machine-readable contract and a page where they can try the endpoints.
+- **Decision:**
+  - **`Microsoft.AspNetCore.OpenApi`** (first-party, MIT) generates an OpenAPI 3.1 document from the endpoints at runtime, at `/openapi/v1.json`.
+  - **Scalar** (`Scalar.AspNetCore`, MIT) renders it at `/docs`. Its scripts are served from the package by the API itself, with no CDN. Its AI assistant, telemetry, developer toolbar and the button that opens the document on scalar.com are switched off.
+  - **Transformers make the document match the running API:**
+    - every route variable is declared, including `{orgId}`, which only the authorization policy reads
+    - `PatchField<T>` is described as an optional `T`, nullable only where `null` clears the field
+    - query parameters use their camelCase names
+    - error responses follow from the endpoint's own metadata: 400 if it validates a request, 401 if it needs a token, 404 under an organization, 403 only when the minimum role is above Viewer, 429 on the rate-limited `/auth` routes; endpoint-specific codes such as 409 and 428 are declared on the endpoint
+  - **Content Security Policy:** the page gets its own policy. Scripts run only from this server and with a nonce generated for each response, and `connect-src 'self'` keeps "try it" requests on this API. Every other response keeps `default-src 'none'`.
+  - **On in every environment,** including Azure, because the API is public and the document contains no data. `ApiDocumentation:Enabled=false` turns both off.
+- **Alternatives:**
+  - Swashbuckle: the long-standing choice, but ASP.NET Core now ships its own generator, and the project would add a dependency for the same result.
+  - Swagger UI or Redoc from a CDN: a third-party script in the page and a CSP that must allow another origin.
+  - Generating the document at build time: a file to keep in sync. The tests already compare the runtime document with the running endpoints.
+- **Consequences:**
+  - `ApiDocumentationTests` checks the document against the real endpoint list, so a new endpoint is documented, or the build fails.
+  - Styles on the reference page may be inline, because the page's framework injects them at runtime. Styles cannot run code.
+  - The prose in API.md remains the detailed contract (rules, limits, every status code); the generated document is the reference for shapes and routes.

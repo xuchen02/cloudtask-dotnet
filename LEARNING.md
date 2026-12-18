@@ -113,8 +113,6 @@ first and taught me the most:
   confirmed by the first deployment: the exact `az containerapp` options, the
   `gh attestation verify` signer format, verified TLS to PostgreSQL from the Alpine image, and the
   ingress appending the real client address.
-- **No OpenAPI document.** The API is documented by hand in [docs/API.md](docs/API.md). A generated
-  OpenAPI document with an interactive UI is the next improvement.
 - **Security next steps:** PostgreSQL Row-Level Security, per-account login throttling, a private
   network between the API and the database, and a database user without schema rights for the API.
 

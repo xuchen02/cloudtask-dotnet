@@ -29,6 +29,8 @@ internal static class TaskEndpoints
 
         tasks.MapPatch("/{taskId:guid}", UpdateAsync)
             .Validate<UpdateTaskRequest>()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired)
             .RequireOrganizationRole(Role.Member).WithName("UpdateTask");
 
         tasks.MapPut("/{taskId:guid}/assignee", AssignAsync)
