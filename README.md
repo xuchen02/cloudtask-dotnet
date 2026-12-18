@@ -1,87 +1,194 @@
 # CloudTask
 
 [![CI](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Multi-tenant SaaS task management API built with .NET 10, ASP.NET Core, EF Core and PostgreSQL.
+A multi-tenant SaaS task management API: organizations, members with roles, projects, tasks and a
+full activity history. One shared deployment and database serve every organization, and no
+organization can ever read or change another one's data.
 
-> **Status:** early development (milestone M1 — project setup). Not production ready.
+Built with .NET 10, ASP.NET Core minimal APIs, EF Core 10 and PostgreSQL 18, packaged as a
+non-root container, and designed to run on Azure Container Apps.
 
-## Overview
+> **Status:** feature-complete for v1, with every feature tested in CI. **No release has been
+> published and nothing is deployed yet.** The Azure infrastructure and the deployment workflow are
+> written and tested in CI, but have never run against a real subscription (issue #65).
 
-CloudTask lets organizations manage projects and tasks from a single shared deployment while
-keeping every organization's data strictly isolated. It is a portfolio project that focuses on
-clean architecture, secure multi-tenancy, automated testing and cloud deployment.
+## Highlights
 
-## Planned features
+- **Tenant isolation in four layers:** role policies before any handler runs, an automatic EF Core
+  query filter on every tenant-owned table, a write guard that refuses cross-tenant changes, and
+  composite foreign keys in PostgreSQL. A test suite attacks every organization endpoint from
+  another organization and checks that the answer is a 404, identical to an id that doesn't exist,
+  and that no row changed.
+- **Authentication done carefully:** PBKDF2-SHA512 password hashing (210,000 iterations), 15-minute
+  JWT access tokens, refresh tokens stored only as hashes, rotated on every use, with reuse
+  detection that revokes the whole session.
+- **Correct under concurrency:** optimistic locking with `ETag` / `If-Match` on tasks, and unique
+  constraints that still answer 409 when two requests race.
+- **Abuse limits:** per-IP rate limit on `/auth` that can't be bypassed with a spoofed
+  `X-Forwarded-For`, a 64 KB body limit, strict security headers, and errors as RFC 9457 Problem
+  Details that never leak stack traces.
+- **418 tests** (97.6% line and 95.2% branch coverage), with the integration tests running against
+  a real PostgreSQL (Testcontainers), not an in-memory fake. CI fails
+  below 95% line or 90% branch coverage, and every pull request was also checked with deliberate
+  bugs (mutations) to prove the tests notice them.
+- **Supply chain:** multi-architecture images published to GHCR only from version tags on `main`,
+  with signed build provenance that the deployment verifies before using an image.
+- **Cloud without stored secrets:** GitHub Actions signs in to Azure with OIDC, and the containers
+  read their secrets from Key Vault with a managed identity.
 
-- User registration and JWT authentication
-- Organizations with role-based access (Owner, Admin, Member, Viewer)
-- Projects and tasks with status, priority, assignment and due dates
-- Activity history for every change
-- Pagination, filtering and sorting
-- Validation and RFC 9457 Problem Details errors
-- Health checks and structured logging
-- Docker, GitHub Actions and Azure deployment
+What went wrong along the way, and what it taught me, is in **[LEARNING.md](LEARNING.md)**.
 
-## Documentation
+## Architecture
 
-| Document | Content |
-|----------|---------|
-| [Requirements](docs/REQUIREMENTS.md) | Functional/non-functional requirements, user stories |
-| [Architecture](docs/ARCHITECTURE.md) | Layers, multi-tenancy, authentication, deployment |
-| [Database](docs/DATABASE.md) | ER diagram, indexes, decisions |
-| [API](docs/API.md) | Endpoints and conventions |
-| [Decisions](docs/DECISIONS.md) | Architecture Decision Records |
-| [Backlog](docs/BACKLOG.md) | Milestones and issues |
+```mermaid
+flowchart LR
+    Client[HTTP client] --> Api
+    subgraph CloudTask
+        Api[CloudTask.Api<br/>endpoints, auth, middleware] --> Application
+        Api --> Infrastructure
+        Infrastructure[CloudTask.Infrastructure<br/>EF Core, PostgreSQL, JWT, hashing] --> Application
+        Application[CloudTask.Application<br/>use cases, validation, ports] --> Domain
+        Infrastructure --> Domain
+        Domain[CloudTask.Domain<br/>entities and business rules]
+    end
+    Infrastructure --> DB[(PostgreSQL)]
+```
 
-## Prerequisites
+Clean Architecture in four projects, with dependencies pointing inward. Architecture tests fail the
+build if, for example, the domain references EF Core. Business rules (the task lifecycle, the role
+hierarchy, same-organization assignment) live in the domain entities, which record their own
+activity history. Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[DATABASE.md](docs/DATABASE.md) and the 18 decision records in [DECISIONS.md](docs/DECISIONS.md).
+
+### From pull request to Azure
+
+```mermaid
+flowchart LR
+    PR[Pull request] --> CI[CI<br/>format · build · tests · coverage gate<br/>container smoke test · Bicep lint]
+    CI -->|squash merge| Main[main]
+    Main -->|version tag| Rel[release.yml<br/>CI again, then build amd64 + arm64]
+    Rel --> GHCR[GHCR<br/>api + migrator images<br/>with signed provenance]
+    GHCR --> Dep[deploy.yml<br/>OIDC sign-in · verify provenance]
+    Dep --> Mig[Migrator job] --> Api[Container App]
+    Api --> Check[readiness and<br/>rate-limit checks]
+```
+
+The deployment half (`deploy.yml` onwards) has not run yet; see the status note above.
+
+## Try it
+
+You need Docker. The whole stack (PostgreSQL, a one-shot migration container and the API) starts
+with Docker Compose:
+
+```bash
+cp .env.example .env   # set POSTGRES_PASSWORD and JWT_SIGNING_KEY (see "Running the API" for the key)
+docker compose --profile app up -d --build --wait
+```
+
+A short session against that stack. The responses are real output from a run on 2026-12-18. Ids
+are shortened and some fields are left out (`…`); the full shapes are in [docs/API.md](docs/API.md).
+
+```bash
+API=http://localhost:8080/api/v1
+
+# Register and sign in (passwords: 12–128 characters, no composition rules)
+curl -s -X POST $API/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"ana@example.com","password":"correct horse battery","displayName":"Ana"}'
+TOKEN=$(curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"ana@example.com","password":"correct horse battery"}' | jq -r .accessToken)
+AUTH=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json')
+
+# An organization (the creator becomes its Owner), a project and a task
+# (keep the returned ids in ORG, PROJECT and TASK)
+curl -s -X POST $API/organizations "${AUTH[@]}" -d '{"name":"Acme","slug":"acme"}'
+```
+```json
+{"id":"01a28877-c06d-…","name":"Acme","slug":"acme","createdAt":"2026-12-18T09:24:39.14…+00:00","myRole":"Owner"}
+```
+```bash
+curl -s -X POST $API/organizations/$ORG/projects "${AUTH[@]}" -d '{"name":"Website"}'
+curl -s -i -X POST $API/organizations/$ORG/projects/$PROJECT/tasks "${AUTH[@]}" \
+  -d '{"title":"Write API docs","priority":"High","dueDate":"2027-01-15"}'
+```
+```
+HTTP/1.1 201 Created
+ETag: "762"
+{"id":"01a28877-c657-…","title":"Write API docs","status":"Todo","priority":"High","dueDate":"2027-01-15",…,"version":"762"}
+```
+
+Changing a task requires the version you read, so two people can't overwrite each other:
+
+```bash
+curl -s -X PATCH $API/organizations/$ORG/tasks/$TASK "${AUTH[@]}" -d '{"status":"InProgress"}'
+# → 428 Precondition Required: If-Match is missing
+curl -s -X PATCH $API/organizations/$ORG/tasks/$TASK "${AUTH[@]}" -H 'If-Match: "762"' -d '{"status":"InProgress"}'
+# → 200, "status":"InProgress","version":"763"
+curl -s -X PATCH $API/organizations/$ORG/tasks/$TASK "${AUTH[@]}" -H 'If-Match: "762"' -d '{"status":"Done"}'
+```
+```json
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"The request conflicts with the current state.","status":409,
+ "detail":"The task was changed by someone else. Reload it (current version 763) and try again.","traceId":"00-0d74f67f…"}
+```
+
+Every change is in the task's history, newest first:
+
+```bash
+curl -s $API/organizations/$ORG/tasks/$TASK/activity "${AUTH[@]}"
+```
+```json
+{"items":[
+  {"action":"StatusChanged","actor":{"displayName":"Ana",…},"changes":[{"field":"Status","oldValue":"Todo","newValue":"InProgress"}],…},
+  {"action":"Created","actor":{"displayName":"Ana",…},"changes":[{"field":"Title","oldValue":null,"newValue":"Write API docs"}],…}],
+ "page":1,"pageSize":20,"totalCount":2,"totalPages":1}
+```
+
+A signed-in user from outside Acme asking for the same task gets a plain 404. The
+cross-tenant test suite checks that this answer is identical to the one for an organization that
+doesn't exist, so nobody can probe which ids are real:
+
+```
+HTTP/1.1 404 Not Found
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404,"traceId":"00-f8636751…"}
+```
+
+Stop it with `docker compose --profile app down` (add `-v` to delete the data too).
+
+## API overview
+
+Base path `/api/v1`, JSON, camelCase, enums as strings. Everything except registration, login,
+refresh and the health checks needs `Authorization: Bearer <token>`. The full contract, with every
+status code, is in **[docs/API.md](docs/API.md)**.
+
+| Area | Endpoints |
+|------|-----------|
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /users/me` |
+| Organizations | create, list mine, get, rename, delete |
+| Members | list, add by email, change role, remove (Owner > Admin > Member > Viewer) |
+| Projects | create, list, get, update, archive |
+| Tasks | create, get, partial update with `If-Match`, assign, delete; list with filters (`status`, `priority`, `assigneeId=me`, due dates, `search`), multi-key `sort` and paging |
+| Activity | organization feed, per-project and per-task history (deleted tasks keep theirs) |
+| Health | `GET /health/live`, `GET /health/ready` (checks PostgreSQL) |
+
+Organization routes look like `/organizations/{orgId}/tasks`. A caller who isn't a member gets
+**404**, exactly like an organization that doesn't exist; a member whose role is too low gets
+**403**.
+
+## Development
+
+### Prerequisites
 
 - [.NET SDK 10.0](https://dotnet.microsoft.com/download) (pinned in `global.json`)
-- Docker Desktop (local PostgreSQL; integration tests from milestone M2)
+- Docker (local PostgreSQL and the integration tests)
 
-## Local database (PostgreSQL in Docker)
-
-```bash
-cp .env.example .env        # then set a strong POSTGRES_PASSWORD in .env
-docker compose up -d --wait # starts PostgreSQL 18 and waits until it is healthy
-docker compose ps           # status
-docker compose down         # stop (data is kept in the postgres-data volume)
-docker compose down -v      # stop AND delete all local data
-```
-
-- Listens on `127.0.0.1:5433` (only reachable from this machine; 5433 avoids clashing with a locally installed PostgreSQL on 5432). Change it with `POSTGRES_PORT`.
-- `.env` holds local credentials and is git-ignored; only `.env.example` is committed.
-
-### Connection string and migrations
-
-The API reads the `ConnectionStrings:CloudTask` setting. Locally, keep it in
-[user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) (stored outside the repository):
-
-```bash
-dotnet user-secrets set "ConnectionStrings:CloudTask" \
-  "Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<your .env password>" \
-  --project src/CloudTask.Api
-```
-
-Apply the schema with the repository-local EF Core tool (`dotnet tool restore` installs it):
-
-```bash
-dotnet tool restore
-export ConnectionStrings__CloudTask="Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<...>"
-dotnet ef database update --project src/CloudTask.Infrastructure --startup-project src/CloudTask.Infrastructure
-```
-
-Migrations are never applied automatically at API startup; see [ADR-010](docs/DECISIONS.md).
-
-## Getting started
+### Build and test
 
 ```bash
 dotnet restore
 dotnet build
 dotnet test --solution CloudTask.slnx
 ```
-
-## Testing
 
 | Project | What it covers | Needs |
 |---------|----------------|-------|
@@ -108,9 +215,40 @@ dotnet tool run reportgenerator -reports:"TestResults/**/*.cobertura*.xml" -targ
 ```
 
 Coverage is a map of what no test runs, not a goal. Each gap is either tested or explained
-(docs/ARCHITECTURE.md, "Code coverage").
+(the "Coverage" row of the test table in [ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
-## Running the API
+### Local database (PostgreSQL in Docker)
+
+```bash
+cp .env.example .env        # then set a strong POSTGRES_PASSWORD in .env
+docker compose up -d --wait # starts only PostgreSQL 18 and waits until it is healthy
+docker compose down         # stop (data is kept in the postgres-data volume)
+docker compose down -v      # stop AND delete all local data
+```
+
+- Listens on `127.0.0.1:5433` (only reachable from this machine; 5433 avoids clashing with a locally installed PostgreSQL on 5432). Change it with `POSTGRES_PORT`.
+- `.env` holds local credentials and is git-ignored; only `.env.example` is committed.
+
+The API reads the `ConnectionStrings:CloudTask` setting. Locally, keep it in
+[user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) (stored outside the repository):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:CloudTask" \
+  "Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<your .env password>" \
+  --project src/CloudTask.Api
+```
+
+Apply the schema with the repository-local EF Core tool (`dotnet tool restore` installs it):
+
+```bash
+dotnet tool restore
+export ConnectionStrings__CloudTask="Host=127.0.0.1;Port=5433;Database=cloudtask;Username=cloudtask;Password=<...>"
+dotnet ef database update --project src/CloudTask.Infrastructure --startup-project src/CloudTask.Infrastructure
+```
+
+Migrations are never applied automatically at API startup; see [ADR-010](docs/DECISIONS.md).
+
+### Running the API
 
 The API needs a JWT signing key (a secret, never in `appsettings.json`). Generate a random
 256-bit key once and store it in user-secrets:
@@ -128,34 +266,13 @@ Without it, the API refuses to start and says so. In containers and Azure, use t
 dotnet run --project src/CloudTask.Api
 ```
 
-| Endpoint | Auth | Purpose |
-|----------|------|---------|
-| `GET /health/live` | none | Liveness: the process is up (no dependency checks) |
-| `GET /health/ready` | none | Readiness: all dependencies tagged `ready` are reachable |
-| `POST /api/v1/auth/register` | none | Create an account |
-| `POST /api/v1/auth/login` | none | Email + password → access token (15 min) + refresh token (7 days) |
-| `POST /api/v1/auth/refresh` | none | Exchange a refresh token for a new pair (rotation) |
-| `POST /api/v1/auth/logout` | Bearer | End the session of a refresh token |
-| `GET /api/v1/users/me` | Bearer | Current user |
-
-Every other route requires a valid access token (secure by default). See [docs/API.md](docs/API.md).
-Errors are returned as [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with a `traceId` for log correlation.
 Logs are human-readable in Development and structured JSON in other environments.
 
-Containerizing the API itself and API documentation will be added as the corresponding milestones are completed.
-
-## Running with Docker (the whole stack)
+### Running with Docker
 
 The production image runs the API without the .NET SDK, as a non-root user (ADR-014).
 Docker Compose starts PostgreSQL, applies the migrations with a one-shot `migrate` service,
-then starts the API:
-
-```bash
-cp .env.example .env    # set POSTGRES_PASSWORD and JWT_SIGNING_KEY (a random base64 key, see above)
-docker compose --profile app up -d --build
-curl http://localhost:8080/health/ready
-docker compose --profile app down
-```
+then starts the API (see [Try it](#try-it)).
 
 - Without `--profile app`, `docker compose up -d` still starts only PostgreSQL (for `dotnet run` and the tests).
 - The API listens on `127.0.0.1:8080` (change it with `API_PORT`), over plain HTTP. That is fine on your own machine; in Azure, TLS ends at the ingress.
@@ -177,7 +294,53 @@ git tag -a v1.0.0 -m "CloudTask 1.0.0" && git push origin v1.0.0
 
 Pull requests that change the images run the same workflow as a dry run, which builds both architectures and pushes nothing.
 
-Deploying to Azure is a separate workflow (`deploy.yml`, ADR-018): by hand with a version, or after a stable release once enabled. Setup is described in [infrastructure/README.md](infrastructure/README.md).
+## Deploying to Azure
+
+[infrastructure/README.md](infrastructure/README.md) describes the Bicep templates, a cost estimate
+(about €17/month always on, about €4/month with the database stopped), the one-time setup and the
+deployment workflow (`deploy.yml`, ADR-018). It runs by hand for a given version, or after a stable
+release once enabled. Migrations run first, and a failed migration leaves the running API
+untouched.
+
+## Repository layout
+
+```
+src/
+  CloudTask.Domain/          entities, business rules, no framework code
+  CloudTask.Application/     use cases, request validation, ports
+  CloudTask.Infrastructure/  EF Core, migrations, JWT, password hashing
+  CloudTask.Api/             endpoints, authorization, middleware, composition root
+tests/
+  CloudTask.UnitTests/
+  CloudTask.IntegrationTests/
+infrastructure/              Azure Bicep templates and cost estimate
+scripts/                     container smoke test, Azure deployment script and its tests
+docs/                        requirements, architecture, database, API, decisions, backlog
+.github/workflows/           ci.yml, release.yml, deploy.yml
+Dockerfile                   API image and one-shot migrator image
+docker-compose.yml           PostgreSQL; with --profile app also migrations and the API
+```
+
+## Documentation
+
+| Document | Content |
+|----------|---------|
+| [LEARNING.md](LEARNING.md) | Bugs caught, tests that lied, trade-offs, interview questions |
+| [Requirements](docs/REQUIREMENTS.md) | Functional and non-functional requirements, user stories |
+| [Architecture](docs/ARCHITECTURE.md) | Layers, multi-tenancy, authentication, cross-cutting concerns, deployment |
+| [Database](docs/DATABASE.md) | ER diagram, indexes, constraints |
+| [API](docs/API.md) | Every endpoint, request and status code |
+| [Decisions](docs/DECISIONS.md) | 18 Architecture Decision Records |
+| [Infrastructure](infrastructure/README.md) | Azure resources, costs, deployment |
+| [Backlog](docs/BACKLOG.md) | Milestones and issues the project was planned with |
+| [Changelog](CHANGELOG.md) | What changed, release by release |
+
+## Known limitations
+
+- Not deployed yet, and some deployment details are only confirmed by a first real deployment (see [LEARNING.md](LEARNING.md#5-what-is-not-done-and-what-i-would-do-next)).
+- No generated OpenAPI document; the API is documented by hand.
+- Rate-limit counters are kept in memory, so they are exact only with a single replica (which is how the Azure design runs it).
+- Registration reveals whether an email already has an account (409), mitigated by the rate limit.
 
 ## License
 

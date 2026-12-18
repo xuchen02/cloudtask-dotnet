@@ -1,10 +1,10 @@
-# CloudTask — Architecture (Draft)
+# CloudTask — Architecture
 
 ## Style: Clean Architecture, four projects
 
 ```mermaid
 flowchart LR
-    Client[HTTP client / Scalar UI] --> Api
+    Client[HTTP client] --> Api
     subgraph CloudTask
         Api[CloudTask.Api<br/>endpoints, auth, middleware] --> Application
         Api --> Infrastructure
@@ -25,7 +25,7 @@ composition root that wires everything with dependency injection.
 | `CloudTask.Domain` | Business entities and invariants, no framework code | `TaskItem.ChangeStatus()`, `Membership`, `Role`, `TaskStatus` |
 | `CloudTask.Application` | Use cases orchestrating the domain; DTOs; validators; ports | `TaskService`, `CreateTaskRequest`, `ITenantContext`, `IAppDbContext`, `IClock` |
 | `CloudTask.Infrastructure` | Persistence and external concerns | `AppDbContext`, EF configurations, migrations, `JwtTokenService`, `PasswordHasher` |
-| `CloudTask.Api` | HTTP: minimal API endpoint groups, authentication, authorization policies, Problem Details, health checks, OpenAPI | `TaskEndpoints`, `TenantResolutionFilter` |
+| `CloudTask.Api` | HTTP: minimal API endpoint groups, authentication, authorization policies, Problem Details, health checks | `TaskEndpoints`, `TenantResolutionFilter` |
 
 Tests:
 
@@ -35,7 +35,7 @@ Tests:
 | Coverage | coverlet.MTP + ReportGenerator in CI (ADR-013); build fails below 95% line / 90% branch. Not covered on purpose: standard exception constructors required by CA1032, the design-time DbContext factory used only by `dotnet ef`, and defensive throws behind validation (an unknown sort field in `ListTasksHandler`). |
 | `CloudTask.IntegrationTests` | Full HTTP pipeline via `WebApplicationFactory` + real PostgreSQL via Testcontainers |
 
-### Planned repository layout
+### Repository layout
 
 ```
 cloudtask-dotnet/
@@ -134,11 +134,11 @@ setting a different one later throws.
 | Errors | `IExceptionHandler` + `AddProblemDetails()`; domain exceptions mapped to 400/404/409; no stack traces in responses |
 | Logging | Built-in `ILogger` with JSON console formatter, scopes for `TraceId`, `UserId`, `OrganizationId`. No passwords/tokens in logs |
 | Health | `/health/live` (process up) and `/health/ready` (PostgreSQL reachable) |
-| API docs | Built-in `Microsoft.AspNetCore.OpenApi` document + Scalar UI in Development |
+| API docs | Written by hand in API.md. A generated OpenAPI document is a planned improvement (LEARNING.md) |
 | Time | `TimeProvider` injected, so tests control time |
 | Config | Options pattern with validation on start (`ValidateOnStart`) |
 
-## Deployment view (target, Phase 6)
+## Deployment view (designed and tested in CI, not yet deployed)
 
 ```mermaid
 flowchart LR
@@ -153,5 +153,4 @@ flowchart LR
 ```
 
 Infrastructure is defined in Bicep under `infrastructure/` (ADR-016; resources, cost estimate and commands in infrastructure/README.md). Nothing in Azure is created
-without explicit approval; cost estimates will be presented first and resources torn down
-after the demo if desired.
+without explicit approval of the cost estimate (infrastructure/README.md). The first deployment is tracked in issue #65.

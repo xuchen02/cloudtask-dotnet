@@ -38,6 +38,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Azure infrastructure in Bicep (not deployed): Container Apps on the Consumption profile with a migrator job, PostgreSQL Flexible Server B1ms, Key Vault with managed identity, a GitHub OIDC deploy identity, a capped Log Analytics workspace and an optional budget; compiled and linted in CI; cost estimate of about €17/month always on.
 - Client IP and scheme from `X-Forwarded-For` / `X-Forwarded-Proto` only when the connection comes from a configured proxy network (`ForwardedHeaders:KnownNetworks`), one hop only; nothing is trusted when unconfigured.
 - Deployment workflow (not yet run against Azure): GitHub OIDC sign-in, image provenance check, migrator job before the API, readiness and spoofed-header checks; manual by version or after a stable release when `AZURE_DEPLOY_ENABLED` is set; the script is tested in CI against stubs.
+- Documentation for v1: a rewritten README (status, highlights, architecture and delivery diagrams, a walkthrough with real output) and LEARNING.md (bugs the tests caught, tests that passed for the wrong reason, trade-offs, next steps). Stale "draft" labels and an OpenAPI claim that the code never implemented were removed from the docs.
 
 ### Security
 
