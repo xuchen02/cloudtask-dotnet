@@ -110,9 +110,9 @@ first and taught me the most:
 
 - **Not deployed yet.** The Azure infrastructure and the deployment workflow are written, compiled,
   linted and tested against stubs, but have never run against a real subscription. These are only
-  confirmed by the first deployment: the exact `az containerapp` options, the
-  `gh attestation verify` signer format, verified TLS to PostgreSQL from the Alpine image, and the
-  ingress appending the real client address.
+  confirmed by the first deployment: the exact `az containerapp` options, verified TLS to PostgreSQL
+  from the Alpine image, and the ingress appending the real client address. The provenance check the
+  deployment runs was confirmed against the published v1.0.0 images.
 - **Security next steps:** PostgreSQL Row-Level Security, per-account login throttling, a private
   network between the API and the database, and a database user without schema rights for the API.
 

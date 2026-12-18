@@ -136,8 +136,8 @@ Status: **Proposed** until approved, then **Accepted**.
   - Azure Container Registry: costs money and only makes sense once the Azure environment exists (M7).
   - Publishing on every push to `main`: more images than anyone needs, and no clear "release".
 - **Consequences:**
-  - Tag-only behavior (version tags, the on-`main` check, push and attestation) can only run with a real tag. It was checked by review and the dry run, and the first tag will confirm it.
-  - A new GHCR package's visibility should be checked once after the first publish (package settings on GitHub).
+  - Tag-only behavior (version tags, the on-`main` check, push and attestation) can only run with a real tag. **Confirmed by v1.0.0 (2026-12-18):** both images were published for amd64 and arm64 with the tags `1.0.0`, `1.0`, `latest` and `sha-<commit>`, and their attestations verify.
+  - Package visibility: both packages were created **public** and linked to the repository, and they can be pulled anonymously (checked after the v1.0.0 publish).
 
 ## ADR-016 Azure hosting: Container Apps (Consumption) + PostgreSQL Flexible Server, kept cheap
 
@@ -212,10 +212,10 @@ Status: **Proposed** until approved, then **Accepted**.
   - Migrations are forward-only, so a rollback deploys an older API against a newer schema. Migrations must therefore stay additive (expand first, remove columns in a later release).
   - Some things can only be checked against a real subscription:
     - the `az containerapp` command options
-    - the format of `gh attestation verify --signer-workflow`
     - the ingress behavior
 
     The first deployment will show them; until then they are review-only.
+  - The provenance check was confirmed by the v1.0.0 release: the exact `gh attestation verify --repo … --signer-workflow …/release.yml` command in `deploy.yml` passes for both published images, and fails when another workflow is named as the signer.
 
 ## ADR-019 OpenAPI document and an API reference page, served by the API
 
