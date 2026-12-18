@@ -1,4 +1,4 @@
-# CloudTask — API Design (Draft)
+# CloudTask — API Design
 
 Base path `/api/v1`. JSON, camelCase, enums as strings. All endpoints except `auth/register`,
 `auth/login`, `auth/refresh` and health checks require `Authorization: Bearer <jwt>`.

@@ -1,4 +1,4 @@
-# CloudTask — Requirements (Draft)
+# CloudTask — Requirements
 
 ## Problem
 

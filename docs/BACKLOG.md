@@ -1,6 +1,6 @@
-# CloudTask — Milestones and Initial Issue Backlog (Draft)
+# CloudTask — Milestones and Issue Backlog
 
-These become GitHub milestones and issues once the repository is created.
+The plan the project started from. Each item became a GitHub issue in its milestone; the issues and pull requests on GitHub are the record of what was actually done.
 Labels: `type:feature`, `type:chore`, `type:test`, `type:docs`, `type:ci`, `area:auth`,
 `area:tenancy`, `area:tasks`, `area:infra`.
 
