@@ -35,6 +35,10 @@ non-root container, and designed to run on Azure Container Apps.
   bugs (mutations) to prove the tests notice them.
 - **Supply chain:** multi-architecture images published to GHCR only from version tags on `main`,
   with signed build provenance that the deployment verifies before using an image.
+- **Interactive API reference:** an OpenAPI 3.1 document generated from the endpoints, and a
+  reference page at `/docs` where you can sign in and try every endpoint. Tests compare the
+  document with the running endpoints, and the page runs only its own scripts under a nonce-based
+  Content Security Policy.
 - **Cloud without stored secrets:** GitHub Actions signs in to Azure with OIDC, and the containers
   read their secrets from Key Vault with a managed identity.
 
@@ -60,7 +64,7 @@ Clean Architecture in four projects, with dependencies pointing inward. Architec
 build if, for example, the domain references EF Core. Business rules (the task lifecycle, the role
 hierarchy, same-organization assignment) live in the domain entities, which record their own
 activity history. Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[DATABASE.md](docs/DATABASE.md) and the 18 decision records in [DECISIONS.md](docs/DECISIONS.md).
+[DATABASE.md](docs/DATABASE.md) and the 19 decision records in [DECISIONS.md](docs/DECISIONS.md).
 
 ### From pull request to Azure
 
@@ -153,13 +157,19 @@ HTTP/1.1 404 Not Found
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404,"traceId":"00-f8636751…"}
 ```
 
+The API reference is at **http://localhost:8080/docs**: log in with `POST /api/v1/auth/login`,
+paste the access token under *Authentication*, and send requests from the page. The raw document is
+at `/openapi/v1.json`, ready for client generators or Postman.
+
 Stop it with `docker compose --profile app down` (add `-v` to delete the data too).
 
 ## API overview
 
 Base path `/api/v1`, JSON, camelCase, enums as strings. Everything except registration, login,
-refresh and the health checks needs `Authorization: Bearer <token>`. The full contract, with every
-status code, is in **[docs/API.md](docs/API.md)**.
+refresh, the health checks and the API reference needs `Authorization: Bearer <token>`. The
+interactive reference is served at `/docs` and the OpenAPI document at `/openapi/v1.json`
+([ADR-019](docs/DECISIONS.md)); the full contract, with every rule and status code, is in
+**[docs/API.md](docs/API.md)**.
 
 | Area | Endpoints |
 |------|-----------|
@@ -170,6 +180,7 @@ status code, is in **[docs/API.md](docs/API.md)**.
 | Tasks | create, get, partial update with `If-Match`, assign, delete; list with filters (`status`, `priority`, `assigneeId=me`, due dates, `search`), multi-key `sort` and paging |
 | Activity | organization feed, per-project and per-task history (deleted tasks keep theirs) |
 | Health | `GET /health/live`, `GET /health/ready` (checks PostgreSQL) |
+| Documentation | `GET /docs` (interactive reference), `GET /openapi/v1.json` (OpenAPI 3.1) |
 
 Organization routes look like `/organizations/{orgId}/tasks`. A caller who isn't a member gets
 **404**, exactly like an organization that doesn't exist; a member whose role is too low gets
@@ -330,7 +341,7 @@ docker-compose.yml           PostgreSQL; with --profile app also migrations and 
 | [Architecture](docs/ARCHITECTURE.md) | Layers, multi-tenancy, authentication, cross-cutting concerns, deployment |
 | [Database](docs/DATABASE.md) | ER diagram, indexes, constraints |
 | [API](docs/API.md) | Every endpoint, request and status code |
-| [Decisions](docs/DECISIONS.md) | 18 Architecture Decision Records |
+| [Decisions](docs/DECISIONS.md) | 19 Architecture Decision Records |
 | [Infrastructure](infrastructure/README.md) | Azure resources, costs, deployment |
 | [Backlog](docs/BACKLOG.md) | Milestones and issues the project was planned with |
 | [Changelog](CHANGELOG.md) | What changed, release by release |
@@ -338,7 +349,6 @@ docker-compose.yml           PostgreSQL; with --profile app also migrations and 
 ## Known limitations
 
 - Not deployed yet, and some deployment details are only confirmed by a first real deployment (see [LEARNING.md](LEARNING.md#5-what-is-not-done-and-what-i-would-do-next)).
-- No generated OpenAPI document; the API is documented by hand.
 - Rate-limit counters are kept in memory, so they are exact only with a single replica (which is how the Azure design runs it).
 - Registration reveals whether an email already has an account (409), mitigated by the rate limit.
 

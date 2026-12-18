@@ -4,6 +4,10 @@ Base path `/api/v1`. JSON, camelCase, enums as strings. All endpoints except `au
 `auth/login`, `auth/refresh` and health checks require `Authorization: Bearer <jwt>`.
 Errors use RFC 9457 Problem Details (`application/problem+json`).
 
+The same API is described in OpenAPI 3.1 at `/openapi/v1.json`, with an interactive reference at
+`/docs` (both anonymous, ADR-019). This document stays the detailed contract: rules, limits and
+every status code.
+
 `{orgId}` routes return **404** when the caller is not a member of the organization.
 
 ## Auth

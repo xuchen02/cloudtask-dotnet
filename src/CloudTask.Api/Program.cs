@@ -4,6 +4,7 @@ using CloudTask.Api.Auth;
 using CloudTask.Api.Endpoints;
 using CloudTask.Api.Errors;
 using CloudTask.Api.Health;
+using CloudTask.Api.OpenApi;
 using CloudTask.Api.Security;
 using CloudTask.Application;
 using CloudTask.Infrastructure;
@@ -27,6 +28,9 @@ builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 // Client IP and scheme from X-Forwarded-* only when sent by a trusted proxy network (#29).
 builder.Services.AddTrustedProxies(builder.Configuration);
+
+// OpenAPI document and interactive reference page (see ApiDocumentation).
+builder.Services.AddApiDocumentation();
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
     kestrel.AddServerHeader = false;
@@ -78,6 +82,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapCloudTaskHealthChecks();
+app.MapApiDocumentation();
 app.MapAuthEndpoints();
 app.MapOrganizationEndpoints();
 

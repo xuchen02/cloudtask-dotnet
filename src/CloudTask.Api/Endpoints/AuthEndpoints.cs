@@ -18,6 +18,7 @@ internal static class AuthEndpoints
 
         auth.MapPost("/register", RegisterAsync)
             .Validate<RegisterUserRequest>()
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .AllowAnonymous()
             .WithName("Register");
 

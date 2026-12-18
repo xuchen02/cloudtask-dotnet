@@ -25,7 +25,7 @@ composition root that wires everything with dependency injection.
 | `CloudTask.Domain` | Business entities and invariants, no framework code | `TaskItem.ChangeStatus()`, `Membership`, `Role`, `TaskStatus` |
 | `CloudTask.Application` | Use cases orchestrating the domain; DTOs; validators; ports | `TaskService`, `CreateTaskRequest`, `ITenantContext`, `IAppDbContext`, `IClock` |
 | `CloudTask.Infrastructure` | Persistence and external concerns | `AppDbContext`, EF configurations, migrations, `JwtTokenService`, `PasswordHasher` |
-| `CloudTask.Api` | HTTP: minimal API endpoint groups, authentication, authorization policies, Problem Details, health checks | `TaskEndpoints`, `TenantResolutionFilter` |
+| `CloudTask.Api` | HTTP: minimal API endpoint groups, authentication, authorization policies, Problem Details, health checks, OpenAPI document | `TaskEndpoints`, `TenantResolutionFilter` |
 
 Tests:
 
@@ -134,7 +134,7 @@ setting a different one later throws.
 | Errors | `IExceptionHandler` + `AddProblemDetails()`; domain exceptions mapped to 400/404/409; no stack traces in responses |
 | Logging | Built-in `ILogger` with JSON console formatter, scopes for `TraceId`, `UserId`, `OrganizationId`. No passwords/tokens in logs |
 | Health | `/health/live` (process up) and `/health/ready` (PostgreSQL reachable) |
-| API docs | Written by hand in API.md. A generated OpenAPI document is a planned improvement (LEARNING.md) |
+| API docs | OpenAPI 3.1 document generated at runtime (`/openapi/v1.json`) and a Scalar reference page (`/docs`) served by the API, checked against the running endpoints by tests (ADR-019). API.md holds the detailed rules |
 | Time | `TimeProvider` injected, so tests control time |
 | Config | Options pattern with validation on start (`ValidateOnStart`) |
 

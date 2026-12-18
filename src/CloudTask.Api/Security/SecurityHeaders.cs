@@ -1,3 +1,5 @@
+using CloudTask.Api.OpenApi;
+
 namespace CloudTask.Api.Security;
 
 /// <summary>
@@ -15,7 +17,10 @@ internal static class SecurityHeaders
                 var headers = response.Headers;
                 headers.XContentTypeOptions = "nosniff";
                 headers.XFrameOptions = "DENY";
-                headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                // The API reference page is the one HTML page; it gets its own, still restrictive, policy.
+                headers.ContentSecurityPolicy = ApiDocumentation.IsReferencePage(context.Request.Path)
+                    ? ApiDocumentation.ReferenceContentSecurityPolicy(context)
+                    : "default-src 'none'; frame-ancestors 'none'";
                 headers["Referrer-Policy"] = "no-referrer";
 
                 // Responses carry tokens and tenant data: no browser or shared cache may keep them.
