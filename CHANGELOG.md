@@ -6,6 +6,11 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
+First release: the complete v1 API, its container images on GitHub Container Registry and the
+Azure deployment design. Not deployed to Azure yet.
+
 ### Added
 - Repository setup: license, contributing guide, security policy, issue and pull request templates.
 - Requirements, architecture, database, API and decision documentation.
@@ -44,3 +49,6 @@ uses [Semantic Versioning](https://semver.org/).
 ### Security
 
 - Pinned the transitive `Microsoft.Bcl.Cryptography` to 10.0.16 (CVE-2026-128145) with Central Package transitive pinning.
+
+[Unreleased]: https://github.com/xuchen02/cloudtask-dotnet/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/xuchen02/cloudtask-dotnet/releases/tag/v1.0.0

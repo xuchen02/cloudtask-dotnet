@@ -1,6 +1,7 @@
 # CloudTask
 
 [![CI](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xuchen02/cloudtask-dotnet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xuchen02/cloudtask-dotnet)](https://github.com/xuchen02/cloudtask-dotnet/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A multi-tenant SaaS task management API: organizations, members with roles, projects, tasks and a
@@ -10,9 +11,10 @@ organization can ever read or change another one's data.
 Built with .NET 10, ASP.NET Core minimal APIs, EF Core 10 and PostgreSQL 18, packaged as a
 non-root container, and designed to run on Azure Container Apps.
 
-> **Status:** feature-complete for v1, with every feature tested in CI. **No release has been
-> published and nothing is deployed yet.** The Azure infrastructure and the deployment workflow are
-> written and tested in CI, but have never run against a real subscription (issue #65).
+> **Status:** version 1.0.0, the first release. Its container images are on GitHub Container
+> Registry ([Releases](https://github.com/xuchen02/cloudtask-dotnet/releases)). **Nothing is deployed
+> yet:** the Azure infrastructure and the deployment workflow are written and tested in CI, but have
+> never run against a real subscription (issue #65).
 
 ## Highlights
 
